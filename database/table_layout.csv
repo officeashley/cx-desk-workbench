@@ -1,0 +1,7 @@
+テーブル,カラム,型,NOT NULL,キー・制約,説明
+cx_cases,owner_id,uuid,Yes,PK1・FK auth.users.id,所有ユーザー（Auth UID）
+cx_cases,case_id,text,Yes,PK2・英数字等80文字以内,案件識別子
+cx_cases,title,text,Yes,50000文字以内,案件名
+cx_cases,payload,jsonb,Yes,オブジェクト・case_id一致・1MiB以内,案件データ本体
+cx_cases,created_at,timestamptz,Yes,DEFAULT now(),クラウド作成日時
+cx_cases,updated_at,timestamptz,Yes,DEFAULT now(),案件更新日時

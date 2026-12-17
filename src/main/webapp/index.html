@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CXデスク診断ワークベンチ</title>
+<meta name="description" content="問い合わせ窓口・CXセンター向けコンサルティングの診断ワークベンチ。案件情報、KPI、現場検証ログ、聞き取りログ、成熟度評価を入力すると、課題の優先順位、施策の効果と難易度マトリクス、待ち行列モデルによる人員試算、3年間のビジネスケースと感度分析を計算し、提案書を自動で組み立てる。案件ごとに保存でき、提案書はファイルとして書き出せる。">
+
+
+
+<link rel="stylesheet" href="./css/base.css">
+<link rel="stylesheet" href="./css/workbench.css">
+<link rel="icon" href="./images/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+
+
+
+<header class="top"><div class="w">
+ <b>CX診断ワークベンチ</b>
+ <select id="caseSel" aria-label="案件を選ぶ"></select>
+ <button class="tb" id="bNew">新規案件</button>
+ <button class="tb" id="bDup">複製</button>
+ <button class="tb" id="bDel">削除</button>
+ <button class="tb" id="bBackup">バックアップ</button>
+ <button class="tb" id="bRestore">復元</button>
+ <input type="file" id="backupFile" accept=".json,application/json" hidden>
+ <button class="tb" id="bCloud">クラウド</button>
+ <span class="st" role="status" id="saveSt">読み込み中…</span>
+</div></header>
+<nav class="steps" aria-label="ステップ"><div class="w scroll" id="stepNav" role="tablist"></div></nav>
+<main id="main"><p class="lead">読み込み中…</p></main>
+
+<div id="dlg" hidden style="position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:50;display:grid;place-items:center;padding:16px">
+ <div class="card" style="max-width:640px;width:100%;margin:0">
+  <h3 id="dlgT"></h3><div id="dlgB"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="dlgC">閉じる</button><button class="btn p" id="dlgOk" hidden>実行</button></div>
+ </div>
+</div>
+
+
+<script type="module" src="./js/controllers/workbench.js"></script>
+</body>
+</html>

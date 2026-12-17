@@ -1,0 +1,13 @@
+import {rm,cp,writeFile} from 'node:fs/promises';
+const base=new URL('../',import.meta.url),out=new URL('dist/',base);
+await rm(out,{recursive:true,force:true});
+await cp(new URL('src/main/webapp/',base),out,{recursive:true});
+const url=(process.env.SUPABASE_URL||'').trim().replace(/\/$/,'');
+const key=(process.env.SUPABASE_PUBLISHABLE_KEY||'').trim();
+if(Boolean(url)!==Boolean(key))throw Error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must both be set or both blank.');
+if(url&&!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))throw Error('Use your HTTPS Supabase project URL (project.supabase.co).');
+if(key.startsWith('sb_secret_'))throw Error('Secret key cannot be exposed in browser config.');
+if(key&& !key.startsWith('sb_publishable_'))throw Error('Use a Supabase publishable key (sb_publishable_...), not legacy or service keys.');
+const aiEnabled=Boolean(url&&key&&process.env.AI_GATEWAY_API_KEY&&process.env.AI_GATEWAY_MODEL&&process.env.AI_ALLOWED_USER_IDS);
+await writeFile(new URL('js/config.js',out),'export const config = Object.freeze('+JSON.stringify({supabaseUrl:url,supabaseKey:key,aiEnabled})+');\n');
+console.log('Built dist/ · cloud:',Boolean(url),'· AI:',aiEnabled);

@@ -1,0 +1,13 @@
+:root{color-scheme:light dark;--ink:light-dark(#10223a,#e6edf5);--bg:light-dark(#f5f8fb,#0b1726);--card:light-dark(#ffffff,#112238);--soft:light-dark(#e8f0f7,#18304c);--line:light-dark(#d3dfea,#28405c);--mute:light-dark(#4a5d75,#a5b4c6);--sky:#4fb3e8;--navy:#10223a;--or:#e8650a;--ok:light-dark(#1a7f50,#4fd69a);--bad:light-dark(#c23b3b,#ff8a8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.25;margin:0 0 .5em;font-weight:700}
+h2{font-size:clamp(22px,2.6vw,30px)}h3{font-size:17px}
+.num{font-family:Outfit,"Noto Sans JP",sans-serif;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--card);padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:64px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--or);outline-offset:1px}
+.scroll{overflow-x:auto}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -1,0 +1,11 @@
+JSONパス,型,内容
+id,string,案件ID
+updated,number,更新日時（Unixミリ秒）
+meta,object,クライアント名・対象窓口・業種・提案者・日付・範囲・目標
+kpi,object,受付件数・AHT・FTE・時間・FCR・CSAT・目標値
+obs,array,現場検証ログ（事象・根拠・影響度・頻度）
+itv,array,聞き取りログ（役割・人数・コメント・深刻度）
+mat,object,8領域×3項目の成熟度（1〜5）
+init,array,施策カタログ・適用フラグ・効果係数
+biz,object,シナリオ・単価・初期費用・請求割合・割引率
+ai,object|null,AIによる提案文章（任意）
