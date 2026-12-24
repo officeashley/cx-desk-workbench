@@ -148,7 +148,7 @@ function bindSide() {
 const AIRULE = '日本のコールセンターのトークスクリプトとして、丁寧で自然な話し言葉（敬語・クッション言葉）にする。断定的な約束（支払いの可否など）をしない。個人情報の扱いと本人確認を守る。';
 async function improveAI(n) {
   SAMPLE = SAMPLE ?? await use('sample'); const box = $('impBox');
-  if (!SAMPLE) { box.innerHTML = '<div class="aibox note">AIはclaude.ai上でこのページを開いたときに使えます。</div>'; return; }
+  if (!SAMPLE) { box.innerHTML = '<div class="aibox note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</div>'; return; }
   box.innerHTML = '<div class="aibox note">整えています…</div>';
   try { const r = await SAMPLE(`${AIRULE}\n次のステップの「オペレーターが話すこと」を、より良い言い回しにしてください。意味は変えず、1〜3文。言い回しだけを出力。\n# 業種\n${cur().industry || ''}\n# ステップ\n${n.title}\n# 今の言い回し\n${n.text}\n# 注意点\n${n.note || ''}`, {cache: false});
     const t = r.text.trim().replace(/^「|」$/g, ''); box.innerHTML = `<div class="aibox"><div>${esc(t)}</div><div style="margin-top:8px"><button class="btn sm pri" id="impOk">この言い回しにする</button></div></div>`;
@@ -157,7 +157,7 @@ async function improveAI(n) {
 }
 async function checkAI() {
   SAMPLE = SAMPLE ?? await use('sample'); const box = $('chkBox');
-  if (!SAMPLE) { box.innerHTML = '<div class="aibox note">AIはclaude.ai上でこのページを開いたときに使えます。</div>'; return; }
+  if (!SAMPLE) { box.innerHTML = '<div class="aibox note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</div>'; return; }
   box.innerHTML = '<div class="aibox note">点検しています…</div>';
   const sc = cur(), txt = Object.values(sc.nodes).map(n => `[${n.id}] ${n.title}（${tl(n.type)}）「${n.text}」 分岐: ${n.opts.map(o => o.label + '→' + (sc.nodes[o.to]?.title || '未設定')).join(' / ')}`).join('\n');
   try { const o = await SAMPLE.json(`コールセンターの品質管理（QA）担当として、次のトークスクリプトを点検してください。観点：本人確認の抜け、断定的な約束（支払い・金額・日付の言い切り）、不利な情報の伝え漏れ、苦情・エスカレーションの導線、行き止まり（分岐が未設定）、言葉づかい。\n# スクリプト：${sc.name}（${sc.industry || ''}）\n${txt}\n# 出力（JSONのみ）\n{"ok":["良い点"],"issues":[{"step":"ステップの見出し","problem":"問題","fix":"直し方"}]}`, {cache: false});
@@ -166,7 +166,7 @@ async function checkAI() {
 }
 async function createAI() {
   SAMPLE = SAMPLE ?? await use('sample');
-  dlg('AIでスクリプトを作る', SAMPLE ? `<div class="fl"><label for="aInd">業種</label><input type="text" id="aInd" value="保険"></div><div class="fl"><label for="aTask">用件（どんな電話か）</label><input type="text" id="aTask" value="給付金の請求書類が届かないという問い合わせ"></div><div class="fl"><label for="aRule">守ること・社内ルール（任意）</label><textarea id="aRule" rows="3" placeholder="例：本人確認は証券番号・氏名・生年月日。支払いの可否は言い切らない。"></textarea></div><p class="note">15〜30ステップ程度のツリーを作ります。できたら必ず中身を確認してください。</p><div id="aOut"></div>` : '<p class="note">AIはclaude.ai上でこのページを開いたときに使えます。</p>',
+  dlg('AIでスクリプトを作る', SAMPLE ? `<div class="fl"><label for="aInd">業種</label><input type="text" id="aInd" value="保険"></div><div class="fl"><label for="aTask">用件（どんな電話か）</label><input type="text" id="aTask" value="給付金の請求書類が届かないという問い合わせ"></div><div class="fl"><label for="aRule">守ること・社内ルール（任意）</label><textarea id="aRule" rows="3" placeholder="例：本人確認は証券番号・氏名・生年月日。支払いの可否は言い切らない。"></textarea></div><p class="note">15〜30ステップ程度のツリーを作ります。できたら必ず中身を確認してください。</p><div id="aOut"></div>` : '<p class="note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</p>',
     SAMPLE ? [{t: 'キャンセル', c: 'ghost'}, {t: '作成', c: 'ai', f: async () => {
       $('aOut').innerHTML = '<div class="aibox note">作成しています（30秒ほど）…</div>';
       try {

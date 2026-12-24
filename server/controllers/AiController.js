@@ -26,7 +26,8 @@ export async function handleAi(req, res) {
   try { return reply(200, await complete(body.input, body.tier, env)); }
   catch (e) {
     if (e.message === 'bad_input') return reply(400, {error: 'input の形式が不正です。'});
-    if (e.status === 429) return reply(429, {error: 'AIが混み合っています。少し待ってください。'});
+    if (e.status === 429) return reply(429, {error: 'AIの利用上限に達しました。1分ほど待ってからもう一度送ってください（無料枠は1分・1日あたりの回数に上限があります）。'});
+    if (e.message === 'too_large') return reply(413, {error: '一度に送る量がAIの上限を超えました。入力を短くするか、1分ほど待ってから送ってください。'});
     return reply(502, {error: 'AIの生成に失敗しました。'});
   }
 }

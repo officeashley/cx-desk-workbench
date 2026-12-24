@@ -74,11 +74,18 @@
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 || r.status === 403) throw err('not_granted', j.error);
     if (r.status === 429) throw err('rate_limited', j.error);
+    if (r.status === 413) throw err('too_large', j.error);
     if (!r.ok) throw err(r.status === 503 ? 'unavailable' : 'failed', j.error || 'AI error');
     return {text: String(j.text || ''), truncated: Boolean(j.truncated)};
   }
   const sample = Object.assign(async (input, opts = {}) => { const r = await callAI(input, opts); try { opts.onText && opts.onText({text: r.text, delta: r.text}); } catch (e) {} return r; }, {
-    json: async (input, opts = {}) => { const r = await callAI(input, opts); const t = r.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''); return JSON.parse(t); },
+    json: async (input, opts = {}) => {
+      const r = await callAI(input, opts); const t = r.text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      try { return JSON.parse(t); } catch (e) {}
+      const a = t.search(/[[{]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+      if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+      throw err('invalid_output', 'AIの返答を読み取れませんでした。もう一度試してください。');
+    },
     limits: async () => ({images: false})
   });
   const aiReady = () => CFG.aiMode === 'supabase' ? signedIn() : CFG.aiMode === 'code' ? Boolean(aiCode()) : false;

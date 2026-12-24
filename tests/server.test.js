@@ -83,3 +83,28 @@ test('every page the build serves exists and loads the adapter first', () => {
   const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
   assert.ok(vercel.headers[0].headers.some(h => h.key === 'X-Frame-Options' && h.value === 'SAMEORIGIN'));
 });
+import {maxTokens} from '../server/services/aiService.js';
+test('long role-plays keep the scenario and the latest turns', () => {
+  const msgs = [{role: 'user', content: 'SCENARIO'}];
+  for (let i = 0; i < 60; i++) msgs.push({role: i % 2 ? 'user' : 'assistant', content: 'm' + i});
+  const out = toMessages(msgs);
+  assert.ok(out.length <= 24); assert.equal(out[0].content, 'SCENARIO'); assert.equal(out.at(-1).content, 'm59');
+  for (let i = 1; i < out.length; i++) assert.notEqual(out[i].role, out[i - 1].role);
+});
+test('AI_MAX_TOKENS caps the answer length', () => {
+  assert.equal(maxTokens('complex', {}), 6000);
+  assert.equal(maxTokens('complex', {AI_MAX_TOKENS: '2000'}), 2000);
+  assert.equal(maxTokens('quick', {AI_MAX_TOKENS: '2000'}), 1500);
+});
+test('Groq-style settings: base URL, reasoning effort, too-large requests', () => withEnv({...AI, AI_ACCESS_CODE: 'long-enough-code', AI_GATEWAY_BASE_URL: 'https://api.groq.com/openai/v1/', AI_REASONING_EFFORT: 'low', AI_MAX_TOKENS: '2000'}, async () => {
+  const real = globalThis.fetch; let seen, status = 200;
+  globalThis.fetch = async (url, init) => { seen = {url, init}; return status === 200 ? new Response(JSON.stringify({choices: [{message: {content: 'ok'}, finish_reason: 'stop'}]}), {status}) : new Response('{}', {status}); };
+  try {
+    const h = {'x-access-code': 'long-enough-code'};
+    assert.equal((await call({headers: h, body: {input: 'x', tier: 'complex'}})).code, 200);
+    assert.equal(seen.url, 'https://api.groq.com/openai/v1/chat/completions');
+    const sent = JSON.parse(seen.init.body); assert.equal(sent.max_tokens, 2000); assert.equal(sent.reasoning_effort, 'low');
+    status = 413; assert.equal((await call({headers: h, body: {input: 'x'}})).code, 413);
+    status = 429; assert.equal((await call({headers: h, body: {input: 'x'}})).code, 429);
+  } finally { globalThis.fetch = real; }
+}));

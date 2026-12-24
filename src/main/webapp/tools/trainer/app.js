@@ -116,7 +116,7 @@ function after() {
   document.querySelectorAll('.opt[data-q]').forEach(b => b.onclick = () => { const id = VIEW.slice(3), pr = l.prog[id]; pr.ans[+b.dataset.q] = +b.dataset.o; pr.ok = Object.values(pr.ans).filter(a => a === 0).length; if (Object.keys(pr.ans).length === 3) pr.done = true; save(); render(); });
   if ($('certBtn')) $('certBtn').onclick = cert;
   document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { RPS = {sc: b.dataset.rp, msgs: [], ended: false, result: null, tts: !!TTS}; render(); });
-  if ($('rpCap')) use('sample').then(s => { SAMPLE = s; if (!s) $('rpCap').textContent = ' （AIロールプレイはclaude.ai上でこのページを開いたときに使えます）'; });
+  if ($('rpCap')) use('sample').then(s => { SAMPLE = s; if (!s) $('rpCap').textContent = ' （AIロールプレイは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます）'; });
   if (RPS && !RPS.ended) {
     const send = async () => { const t = $('rpIn').value.trim(); if (!t) return; $('rpIn').value = ''; RPS.msgs.push({r: 'op', t}); render(); await custTurn(); };
     $('rpSend').onclick = send; $('rpIn').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } };
@@ -159,7 +159,7 @@ ${sc.persona}
 }
 async function custTurn() {
   const sc = RP.find(r => r.id === RPS.sc); SAMPLE = SAMPLE ?? await use('sample');
-  if (!SAMPLE) { RPS.msgs.push({r: 'cu', t: '（AIロールプレイはclaude.ai上でこのページを開いたときに使えます）'}); render(); return; }
+  if (!SAMPLE) { RPS.msgs.push({r: 'cu', t: '（AIロールプレイは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます）'}); render(); return; }
   const msgs = RPS.msgs.map((m, i) => ({role: m.r === 'op' ? 'user' : 'assistant', content: i === 0 ? rpPrompt(sc) + '\n\n# オペレーターの発言\n' + m.t : m.t}));
   const ch = $('chat'), d = document.createElement('div'); d.className = 'mc cu'; d.innerHTML = '<small>お客さま（AI）</small>…'; ch.appendChild(d); ch.scrollTop = 1e9;
   try { const r = await SAMPLE(msgs, {cache: false, onText: ({text}) => { d.innerHTML = '<small>お客さま（AI）</small>' + esc(text.replace('[END]', '')); ch.scrollTop = 1e9; }});
@@ -171,7 +171,7 @@ async function custTurn() {
 }
 async function scoreRP() {
   const sc = RP.find(r => r.id === RPS.sc); RPS.ended = true; SAMPLE = SAMPLE ?? await use('sample'); render();
-  if (!SAMPLE) { RPS.result = {err: 'AIの採点はclaude.ai上でこのページを開いたときに使えます。'}; render(); return; }
+  if (!SAMPLE) { RPS.result = {err: 'AIの採点は、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。'}; render(); return; }
   $('rpRes').innerHTML = '<div class="card"><p class="note">採点しています…</p></div>';
   const tr = RPS.msgs.map(m => (m.r === 'op' ? 'オペレーター：' : 'お客さま：') + m.t).join('\n');
   const prompt = `生命保険コールセンターの新人研修のQA担当として、次のロールプレイのオペレーターを採点してください。
