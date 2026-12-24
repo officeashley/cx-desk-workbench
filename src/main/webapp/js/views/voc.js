@@ -19,9 +19,10 @@ const VOC_NEVER = /取引先|責任者|contact|account|顧客名|customer|氏名
 const VOC_TH = [ /* priority order: the first match is the case's theme */
   {k: 'agent', ja: '応対品質（態度・誤案内）', en: 'Agent handling (manner, wrong info)', re: /態度|失礼|言葉遣い|横柄|誤案内|間違った案内|案内が違|言われたことが違|説明が違|担当者によって|対応が悪|知識がない/, act: ['QA評価の項目と研修のテーマに入れ、該当の応対を聞き直す', 'Add to QA criteria and training topics; review the calls']},
   {k: 'repeat', ja: '何度も連絡・たらい回し', en: 'Repeat contact / transfers', re: /何度も|何回も|再度|二度目|2回目|3回目|また(電話|連絡|問い合わせ)|たらい回し|前回も|先日も|改めて|まだ解決|解決しない|折り返しがない/, act: ['再連絡の原因を特定し、一次解決できる権限と手順をそろえる', 'Find why customers call back; give agents the authority and steps to resolve first time']},
-  {k: 'delay', ja: '届かない・遅い', en: 'Not arrived / delays', re: /届か|届いてい?ない|まだ(来|届|ない|入金)|遅い|遅れ|いつ(届|になる|まで|頃)|進捗|どうなって|入金されない|振り込まれない/, act: ['発送・処理の状況を先回りで通知し、目安の日数を案内文に入れる', 'Notify status proactively and state expected timelines']},
+  {k: 'delay', ja: '届かない・遅い', en: 'Not arrived / delays', re: /届か|届いてい?ない|まだ(来|届|ない|入金)|遅い|遅れ|いつ(届|になる|まで|頃)|進捗|どうなって|入金されない|振り込まれない|返金(が|は)?(まだ|されない)|予定日を過ぎ|発送されない|いつ(発送|出荷|返金|入金|振り込)|準備中のまま/, act: ['発送・処理の状況を先回りで通知し、目安の日数を案内文に入れる', 'Notify status proactively and state expected timelines']},
   {k: 'wait', ja: '待ち時間・つながらない', en: 'Wait / can’t get through', re: /つながら|繋がら|待た|待ち時間|話し中|保留が長|長時間/, act: ['ピークの要員とシフトを見直し、コールバック予約を検討する（CSATへの影響に注意）', 'Rework peak staffing; consider callbacks (watch the CSAT impact)']},
-  {k: 'system', ja: 'システム・サイトの不具合', en: 'System / site issues', re: /エラー|ログインでき|サイトが|アプリが|画面が|表示されない|不具合|障害|落ちる|固まる/, act: ['不具合を関係部署に起票し、直るまでの案内文を用意する', 'Log the defect with the owning team; prepare interim guidance']},
+  {k: 'system', ja: 'システム・サイトの不具合', en: 'System / site issues', re: /エラー|サイトが|アプリが|画面が|表示されない|反映されない|適用されない|システム(の)?不具合|障害|落ちる|固まる/, act: ['不具合を関係部署に起票し、直るまでの案内文を用意する', 'Log the defect with the owning team; prepare interim guidance']},
+  {k: 'quality', ja: '商品・出荷の誤り（破損・誤配送・初期不良）', en: 'Product / fulfilment errors (damage, wrong item, defects)', re: /注文と違う|違う(色|サイズ)?の?商品|間違った商品|誤配送|破損|壊れて(い|届)|傷が|汚れが|初期不良|部品が足りない|欠品していた|数が足りない/, act: ['出荷・検品の誤りを物流・品質の担当に返し、件数を週次で共有する', 'Send fulfilment and QC errors back to the warehouse / quality team; share weekly counts']},
   {k: 'effort', ja: '手続きが面倒', en: 'High-effort process', re: /面倒|手間|煩雑|書類が多|何枚も|手続きが(複雑|大変|多)|印鑑|郵送しないと|窓口に行か/, act: ['手続きの手順と書類を減らす案を、関係部署と作る', 'Work with the process owner to cut steps and forms']},
   {k: 'unclear', ja: '説明・案内が分かりにくい', en: 'Unclear information', re: /分かりにく|わかりにく|分からな|わからな|説明不足|書いてな|記載がな|理解でき|どこに(書|載)|不明/, act: ['案内文・FAQ・トークスクリプトを書き直す', 'Rewrite the guidance, FAQ and talk script']},
   {k: 'price', ja: '料金・請求への不満', en: 'Price / billing complaints', re: /高すぎ|高い|二重(請求|引き落とし)|請求額|過剰|値上げ|返金されない/, act: ['請求の説明と案内を見直し、誤請求は原因部署に返す', 'Clarify billing guidance; route billing errors to the owning team']},
@@ -29,21 +30,21 @@ const VOC_TH = [ /* priority order: the first match is the case's theme */
 ];
 const VOC_TK = Object.fromEntries(VOC_TH.map(t => [t.k, t]));
 const VOC_CLS = {prevent: ['防げた問い合わせ', 'Preventable', '#ff6b6b'], self: ['セルフで済む', 'Self-service', '#f5b83d'], human: ['人が必要', 'Needs an agent', '#3fa9f5']};
-const VOC_SELF = /変更したい|変更方法|やり方|方法を|方法が|手順|どこで|どうやって|いつまで|確認したい|知りたい|教えて|パスワード|再設定|住所変更|名義変更|支払方法|引き落とし日|使い方|必要書類/;
+const VOC_SELF = /変更したい|変更方法|やり方|方法を|方法が|手順|どこで|どうやって|いつまで|確認したい|知りたい|教えて|パスワード|再設定|住所変更|名義変更|支払方法|引き落とし日|使い方|必要書類|キャンセルしたい|キャンセル方法|再配達|在庫|再入荷|領収書/;
 /* keyword → words that appear in reason-row names (first row whose name contains one of them wins) */
 const VOC_RKW = [
   [/給付|保険金|入院|手術|診断書|通院/, ['給付', '保険金']],
-  [/届か|届いてい?ない|再送|再発行|郵送|送付/, ['書類の再送', '届かない', '状況確認', '配送']],
+  [/届か|届いてい?ない|再送|再発行|郵送|送付|お届け(?!先)|不在票|再配達|追跡/, ['書類の再送', '届かない', '状況確認', '配送']],
   [/配送|発送|配達|追跡|到着|いつ届/, ['配送', '状況確認']],
   [/住所|名義|改姓|氏名の変更|登録内容の変更/, ['住所', '名義', '変更']],
   [/解約|減額|退会|やめたい|返戻金/, ['解約']],
-  [/保険料|引き落とし|口座振替|振込|支払/, ['保険料', '支払', '請求']],
+  [/保険料|引き落とし|口座振替|振込|支払|請求|明細|クーポン|ポイント|領収書/, ['保険料', '支払', '請求']],
   [/契約内容|保障内容|補償内容|証券|満期|特約/, ['契約内容', '契約']],
   [/見直し|相談|検討|プラン/, ['見直し', '相談']],
   [/苦情|クレーム|ひどい|失礼|怒|態度|つながら|待た/, ['苦情']],
-  [/キャンセル|注文の変更|数量/, ['キャンセル', '注文']],
+  [/キャンセル|注文の変更|数量|届け先/, ['キャンセル', '注文']],
   [/返品|返金|交換/, ['返品', '返金']],
-  [/使い方|使用方法|仕様|設定方法|やり方/, ['使い方']],
+  [/使い方|使用方法|仕様|設定方法|やり方|商品について|サイズ表|素材|再入荷|在庫/, ['使い方', '仕様', '商品']],
   [/不具合|故障|壊れ|動かない|初期不良|エラー|障害/, ['不具合']],
   [/ログイン|パスワード|アカウント|認証/, ['ログイン', 'アカウント']],
   [/連携|API|同期|インポート/, ['連携', '設定']],
@@ -71,6 +72,8 @@ function vocMask(s) {
     .replace(/(東京都|北海道|大阪府|京都府|[一-龥]{2,3}県)(?:[一-龥々ヶ]{1,6}?[市区町村郡])*(?:[一-龥々ヶぁ-んァ-ヶ\d]{1,12}?(?:\d+丁目(?:[\d-ー]*(?:番地?|号)?)*|\d+(?:[-ー]\d+){1,2}|\d+番地?))?/g, '［住所］')
     .replace(/\d{1,4}丁目(?:[\d-ー]*(?:番地?|号)?)*|(?<![\d-])\d{1,4}-\d{1,4}-\d{1,4}(?![\d-])/g, '［住所］')
     .replace(/(氏名|名前|お名前|契約者名?|名義人?)(は|:|：|\s)\s*[^\s、。,]{1,12}/g, '$1$2［氏名］')
+    .replace(/(お世話になって(?:おり|い)ます|お世話になります|お疲れ様です)([。、]?\s*)[一-龥々]{1,4}\s?[一-龥々ぁ-んァ-ヶー]{0,5}(?=と申します|です)/g, '$1$2［氏名］')
+    .replace(/[一-龥々]{1,4}\s?[一-龥々ぁ-んァ-ヶー]{0,5}(?=と申します)/g, '［氏名］')
     .replace(/\b(Mr|Ms|Mrs|Miss|Dr)\.?\s+[A-Z][a-zA-Z-]+/g, '［氏名］')
     .replace(/([一-龥々]{1,4}|[ァ-ヶー]{2,8})(様|さま|さん|殿|氏)/g, (m, n, h) => VOC_STOP.test(n) ? m : '〇〇' + h);
   return t;
@@ -78,9 +81,13 @@ function vocMask(s) {
 const vocClip = (s, n = 90) => s.length > n ? s.slice(0, n - 1) + '…' : s;
 
 /* ---------- columns ---------- */
+const VOC_PREF = {reason: /ケースの理由|case reason|^理由$|reason/i, start: /作成|created|opened|受付/i}; /* when several columns fit a role */
 function vocCols(head) {
-  const map = {}, used = new Set();
-  head.forEach((h, i) => { if (!h || VOC_NEVER.test(h)) return; const r = VOC_ROLES.find(r => !(r[0] in map) && r[3].test(h)); if (r) { map[r[0]] = i; used.add(i); } });
+  const map = {};
+  head.forEach((h, i) => { if (!h || VOC_NEVER.test(h)) return; const r = VOC_ROLES.find(r => !(r[0] in map) && r[3].test(h)); if (r) map[r[0]] = i; });
+  Object.entries(VOC_PREF).forEach(([k, re]) => { const i = head.findIndex(h => h && !VOC_NEVER.test(h) && re.test(h)); if (i < 0 || map[k] === i) return;
+    const old = map[k], free = Object.values(map).includes(i) ? Object.keys(map).find(x => map[x] === i) : null; map[k] = i; if (free) delete map[free];
+    if (old != null) { const r = VOC_ROLES.find(r => !(r[0] in map) && r[3].test(head[old])); if (r) map[r[0]] = old; } });
   return map;
 }
 function vocHeaderIdx(rows) { let best = 0, bi = 0; rows.slice(0, 10).forEach((r, i) => { const s = r.filter(h => h && VOC_ROLES.some(x => x[3].test(h))).length; if (s > best) { best = s; bi = i; } }); return bi; }
@@ -103,9 +110,9 @@ function vocReasonIdx(text, rv, rows) {
 }
 function vocTheme(t) { for (const th of VOC_TH) if (th.re && th.re.test(t)) return th.k; return 'none'; }
 function vocClass(th, row, t) {
-  if (th === 'delay' || th === 'repeat' || th === 'system' || row?.fd) return 'prevent';
+  if (th === 'delay' || th === 'repeat' || th === 'system' || th === 'quality') return 'prevent';
   if (th === 'unclear' || ((th === 'none' || th === 'effort') && VOC_SELF.test(t))) return 'self';
-  return 'human';
+  return row?.fd ? 'prevent' : 'human';
 }
 function vocRecords() {
   const {raw, map} = VOC, rows = C.reasons.rows, order = sfState().order || 'auto', g = (r, k) => k in map ? String(r[map[k]] ?? '').trim() : '';
@@ -169,16 +176,16 @@ async function vocAI() {
 }
 
 /* ---------- connections ---------- */
-function vocSuggestLever(cls, cur) {
-  const top = Object.entries(cls).sort((a, b) => b[1] - a[1])[0][0];
-  if (top === 'prevent') return 'notify';
+function vocSuggestLever(cls, cur, th = {}) {
+  const top = Object.entries(cls).sort((a, b) => b[1] - a[1])[0][0], pain = Object.entries(th).filter(([k]) => k !== 'none').sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (top === 'prevent') return pain === 'quality' || pain === 'system' ? cur : 'notify'; /* defects are fixed upstream, not by a contact-center lever */
   if (top === 'self') return ['faq', 'ivr', 'bot', 'genai'].includes(cur) ? cur : 'faq';
   return 'assist';
 }
 function vocPlan(v = C.voc) {
   const rows = C.reasons.rows, matched = v.R.reduce((s, r) => s + r.cnt, 0) + (v.unk || 0);
   const P = rows.map(r => { const x = v.R.find(y => y.n === r.n); const sh = x ? x.cnt / matched * 100 : 0; const pv = x ? x.cls.prevent / x.cnt * 100 : 0;
-    return {r, x, sh: Math.round(sh * 10) / 10, fd: x ? pv >= 50 : r.fd, pv, lv: x ? vocSuggestLever(x.cls, r.lv) : r.lv}; })
+    return {r, x, sh: Math.round(sh * 10) / 10, fd: x ? pv >= 50 : r.fd, pv, lv: x ? vocSuggestLever(x.cls, r.lv, x.th) : r.lv}; })
     .concat(v.unk ? [{r: null, x: {cnt: v.unk, cls: v.unkCls}, sh: Math.round(v.unk / matched * 1000) / 10, fd: false, pv: 0, lv: 'none'}] : []);
   const big = P.reduce((b, p) => p.sh > b.sh ? p : b, P[0]), sum = P.reduce((s, p) => s + p.sh, 0); /* make the rounded shares add up to 100 */
   if (big && sum > 0) big.sh = Math.round((big.sh + 100 - sum) * 10) / 10; return P;
@@ -189,6 +196,7 @@ function vocApply(o) {
     if (!p.r) { const name = L('その他（VOCで分類できない）', 'Other (unclassified in VOC)'); let row = C.reasons.rows.find(r => r.n === name); if (!row) { row = {n: name, sh: 0, aht: 8, fd: false, lv: 'none', dfl: null, cut: null}; C.reasons.rows.push(row); } if (o.sh) row.sh = p.sh; return; }
     if (o.sh) p.r.sh = p.sh; if (o.fd && p.x) p.r.fd = p.fd; if (o.lv && p.x) p.r.lv = p.lv;
   });
+  const W = vocFullWeeks(C.voc.W); if (o.vol && !nz(C.vol.month) && W.length) C.vol.month = Math.round(W.reduce((s2, w) => s2 + w.n, 0) / W.length * 4.33);
   C.voc.applied.reasons = today(); touch(); render(); toast(L('呼量削減に反映しました（反映前の状態は復元ポイントに残しています）', 'Applied to Deflection (the previous state is kept as a restore point)'));
 }
 function vocCands(v = C.voc) {
@@ -211,13 +219,22 @@ function vocFullWeeks(W) {
   if (a.length > 4 && a[0].n < md * .6) a.shift(); if (a.length > 4 && a.at(-1).n < md * .6) a.pop(); return a;
 }
 /* index of the first week after the biggest step in the mean (at least 2 weeks on each side) */
-function vocStep(v) { let best = Math.floor(v.length / 2), bd = -1; const m = a => a.reduce((s, x) => s + x, 0) / a.length;
-  for (let k = 2; k <= v.length - 2; k++) { const d = Math.abs(m(v.slice(0, k)) - m(v.slice(k))); if (d > bd) { bd = d; best = k; } } return best; }
+const vMed = a => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+function vocStep(v) { let best = Math.floor(v.length / 2), bd = -1; /* medians, so a one-off spike does not pass for the change */
+  for (let k = 2; k <= v.length - 2; k++) { const d = Math.abs(vMed(v.slice(0, k)) - vMed(v.slice(k))); if (d > bd) { bd = d; best = k; } } return best; }
+/* weeks before the start to compare with: back to the last unusual week (far from the median: 3 robust SDs and at least 25%), 3 to 8 weeks */
+function vocWin(v, s) {
+  const pre = v.slice(0, s), md = vMed(pre), thr = Math.max(3 * 1.4826 * vMed(pre.map(x => Math.abs(x - md))), .25 * md, 1);
+  let k = s - 1; while (k >= 0 && Math.abs(pre[k] - md) <= thr && s - k <= 8) k--;
+  const w = s - 1 - k; return w >= 3 ? {w, out: k >= 0 && Math.abs(pre[k] - md) > thr ? k : -1} : {w: Math.min(8, s), out: -1};
+}
 function vocToImpact() {
   const W = vocFullWeeks(C.voc.W); if (W.length < 4) { toast(L('丸ごとそろった週が4週分以上必要です', 'Needs at least 4 full weeks')); return; }
   C.imp.data.vprev = W.map(w => ({w: w.w.slice(5), v: w.p, p: null, c: null, note: ''})); C.imp.data.vtotal = W.map(w => ({w: w.w.slice(5), v: w.n, p: null, c: null, note: ''}));
-  C.imp.metric = 'vprev'; C.imp.start = vocStep(W.map(w => w.p)); C.voc.applied.imp = today(); touch();
-  toast(L(`効果測定に送りました。変化が一番大きい週（${W[C.imp.start].w.slice(5)}）を仮に「導入した週」にしています。実際に打ち手を入れた週に直してください`, `Sent to Impact. The week with the biggest change (${W[C.imp.start].w.slice(5)}) is set as the start week for now; change it to the week the change went live.`)); go('impact');
+  const P = W.map(w => w.p), s0 = vocStep(P), win = vocWin(P, s0);
+  C.imp.metric = 'vprev'; C.imp.start = s0; C.imp.win = win.w; C.voc.applied.imp = today(); touch();
+  const ex = win.out >= 0 ? L(`比べる期間は${win.w}週です（${W[win.out].w.slice(5)}の週は件数が普段と大きく違うので外しました）。`, `Comparing ${win.w} weeks (the week of ${W[win.out].w.slice(5)} was unusual and is left out). `) : '';
+  toast(L(`効果測定に送りました。変化が一番大きい週（${W[s0].w.slice(5)}）を仮に「導入した週」にしています。${ex}実際に打ち手を入れた週に直してください`, `Sent to Impact. The week with the biggest change (${W[s0].w.slice(5)}) is set as the start week for now. ${ex}Change it to the week the change went live.`)); go('impact');
 }
 /* summary for AI prompts and the report (aggregates and masked excerpts only) */
 function vocCtx(c = C) {
@@ -258,6 +275,7 @@ function vocResult(v) {
   const plan = vocPlan(v), cands = vocCands(v), have = new Set(pmState().tasks.map(t => t.src)), lvn = key => L(LEVERS[key]?.ja || key, LEVERS[key]?.en || key);
   const csTxt = v.csat != null ? fx(v.csat, 2) + (v.csMax <= 5 ? ' / 5' : v.csMax <= 10 ? ' / 10' : '') : '';
   return `<div class="card"><div class="hdr"><h3 style="margin:0">${L('分類の結果', 'Results')}</h3><span class="sp"></span><span class="note">${esc(v.file)} ・ ${esc(v.from)}〜${esc(v.to)}${v.ai ? ` ・ ${L('AIで見直し ', 'AI-reviewed ')}${fx(v.ai)}${L('件', '')}` : ''}</span></div>
+    ${v.unk / n > .3 ? `<div class="discl" style="margin:0 0 12px">${L(`${pc(v.unk / n * 100, 0)}のケースが、この案件の用件（呼量削減の一覧）に当てはまりませんでした。案件の業種とCSVが合っているか確かめてください。「AIで分類」で減ることもあります。`, `${pc(v.unk / n * 100, 0)} of cases did not match this case’s reasons (the Deflection list). Check that the case’s industry fits the CSV; AI classification may help.`)}</div>` : ''}
     <div class="kpis">${k(L('ケースの件数', 'Cases'), fx(n), v.unk ? L(`分類できない ${fx(v.unk)}件`, `${fx(v.unk)} unclassified`) : '')}${k(L(VOC_CLS.prevent[0], VOC_CLS.prevent[1]), pc(sp('prevent'), 0), L('遅れ・不具合・再連絡など、自社起因で起きた問い合わせ', 'Caused by delays, defects or repeat contact'))}${k(L(VOC_CLS.self[0], VOC_CLS.self[1]), pc(sp('self'), 0), L('FAQ・Web・IVRで済む問い合わせ', 'Could be FAQ, web or IVR'))}${k(L(VOC_CLS.human[0], VOC_CLS.human[1]), pc(sp('human'), 0), L('人の判断や対応が必要', 'Needs human judgment'))}${csTxt ? k(L('満足度（平均）', 'Satisfaction (avg)'), csTxt, '') : ''}${v.ro != null ? k(L('再オープン率', 'Reopen rate'), pc(v.ro, 1), '') : ''}</div>
     <div class="legend" style="margin:10px 0">${Object.values(VOC_CLS).map(c => `<span><i style="background:${c[2]}"></i>${esc(L(c[0], c[1]))}</span>`).join('')}</div>
     <div class="scroll"><table style="min-width:680px"><thead><tr><th style="min-width:180px">${L('用件', 'Reason')}</th><th class="r">${L('件数', 'Cases')}</th><th class="r">${L('構成比', 'Share')}</th><th style="min-width:160px">${L('内訳', 'Mix')}</th><th>${L('主な不満', 'Main pain point')}</th>${v.csat != null ? `<th class="r">${L('満足度', 'CSAT')}</th>` : ''}</tr></thead>
@@ -273,7 +291,7 @@ function vocResult(v) {
     <p class="note">${L('VOCの件数から用件の構成比を出し、防げた問い合わせが半分以上の用件に「なくすべき」の印を付けます。打ち手は、防げた→先回り通知、セルフ→FAQなど、人が必要→オペレーター支援を提案します。', 'Sets the reason mix from VOC counts and flags reasons where at least half the cases are preventable as failure demand. Suggested levers: preventable → proactive notices, self-service → FAQ etc., needs an agent → agent assist.')}</p>
     <div class="scroll"><table style="min-width:640px"><thead><tr><th>${L('用件', 'Reason')}</th><th class="r">${L('構成比（今→VOC）', 'Share (now → VOC)')}</th><th>${L('なくすべき', 'Failure demand')}</th><th>${L('打ち手（今→提案）', 'Lever (now → suggested)')}</th></tr></thead><tbody>
     ${plan.map(p => `<tr><td>${p.r ? esc(p.r.n) : `<span class="note">${L('その他（VOCで分類できない）', 'Other (unclassified in VOC)')}</span>`}</td><td class="r num">${p.r ? fx(nz(p.r.sh), 1) : '–'}% → <b>${fx(p.sh, 1)}%</b></td><td>${p.r ? (p.r.fd ? '✓' : '–') + ' → ' + (p.fd ? '<b>✓</b>' : '–') : '–'}</td><td>${p.r ? esc(lvn(p.r.lv)) + (p.x && p.lv !== p.r.lv ? ` → <b>${esc(lvn(p.lv))}</b>` : '') : '–'}</td></tr>`).join('')}</tbody></table></div>
-    <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:10px"><label class="chk"><input type="checkbox" id="vocOsh" checked> ${L('構成比', 'Shares')}</label><label class="chk"><input type="checkbox" id="vocOfd" checked> ${L('なくすべきの印', 'Failure-demand flags')}</label><label class="chk"><input type="checkbox" id="vocOlv"> ${L('打ち手も提案どおりにする', 'Also switch levers')}</label>
+    <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:10px"><label class="chk"><input type="checkbox" id="vocOsh" checked> ${L('構成比', 'Shares')}</label><label class="chk"><input type="checkbox" id="vocOfd" checked> ${L('なくすべきの印', 'Failure-demand flags')}</label><label class="chk"><input type="checkbox" id="vocOlv"> ${L('打ち手も提案どおりにする', 'Also switch levers')}</label>${nz(C.vol.month) ? '' : `<label class="chk"><input type="checkbox" id="vocOvol" checked> ${L(`月間の件数が空なので、VOCから入れる（約${fx(Math.round(vocFullWeeks(v.W).reduce((s2, w) => s2 + w.n, 0) / Math.max(1, vocFullWeeks(v.W).length) * 4.33))}件）`, `Monthly volume is empty: fill it from VOC (about ${fx(Math.round(vocFullWeeks(v.W).reduce((s2, w) => s2 + w.n, 0) / Math.max(1, vocFullWeeks(v.W).length) * 4.33))})`)}</label>`}
     <button class="btn pri" id="vocApply">${L('呼量削減に反映する', 'Apply to Deflection')}</button><button class="btn ghost" data-go="automation">${L('呼量削減を開く', 'Open Deflection')}</button></div></div>
   <div class="card" id="vocC2"><div class="hdr"><h3 style="margin:0">2. ${L('課題とタスクを作る', 'Create issues and tasks')}</h3><span class="sp"></span>${v.applied.tasks ? `<span class="pill ok">${L('作成済み ', 'Created ')}${esc(v.applied.tasks)}</span>` : ''}</div>
     <p class="note">${L('防げた問い合わせの多い用件と、多い不満から、打ち手つきのタスクを作ります（31〜60日の段階、担当とRACIはタスク画面で決めます）。', 'Creates tasks with actions from the most preventable reasons and the top pain points (days 31–60; set owners and RACI on the Tasks screen).')}</p>
@@ -322,7 +340,7 @@ reg({
     if ($('vocStop')) $('vocStop').onclick = () => VOC.busy?.abort();
     const v = C.voc; if (!v) return;
     if ($('vocSvg')) lineChart('vocSvg', v.W.map(w => w.w.slice(5)), [{name: L('全体', 'All'), color: '#3fa9f5', pts: v.W.map(w => w.n)}, {name: L(VOC_CLS.prevent[0], VOC_CLS.prevent[1]), color: '#ff6b6b', pts: v.W.map(w => w.p)}], {yfmt: x => fx(x, 0), min: 0});
-    $('vocApply').onclick = () => vocApply({sh: $('vocOsh').checked, fd: $('vocOfd').checked, lv: $('vocOlv').checked});
+    $('vocApply').onclick = () => vocApply({sh: $('vocOsh').checked, fd: $('vocOfd').checked, lv: $('vocOlv').checked, vol: !!$('vocOvol')?.checked});
     $('vocTasks').onclick = () => vocMakeTasks([...document.querySelectorAll('[data-vck]')].filter(c => c.checked && !c.disabled).map(c => c.dataset.vck));
     $('vocImp').onclick = vocToImpact;
     document.querySelectorAll('[data-vocai]').forEach(b => b.onclick = () => { const x = b.dataset.vocai; aiInline('vocAIBox_' + x, L(VOC_AI[x][0], VOC_AI[x][1]), {extra: vocCtx(), insert: {ja: '保存（下の欄に入れる）', en: 'Save to the field below', path: 'voc.out.' + x}}); });

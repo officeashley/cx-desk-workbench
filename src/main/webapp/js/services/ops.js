@@ -1,7 +1,8 @@
 'use strict';
 /* Terms & disclaimers, and maintenance (version, self-check, error log, bug report, restore points, support desk) */
-const APP_VER = '2.1.0', DATA_VER = 3, TERMS_VER = '1.2';
+const APP_VER = '2.1.1', DATA_VER = 3, TERMS_VER = '1.2';
 const CHANGELOG = [
+  ['2.1.1', '2026-12-24', 'VOC分析を改善：通販の分類（商品・出荷の誤り、キャンセル・再配達などのセルフ判定、返金の遅れ）、列の自動割り当てで「ケースの理由」「作成日時」を優先、メールの名乗りを伏せ字に、業種が合わないときの注意、月間の件数が空ならVOCから補う、効果測定へ送るときは普段と大きく違う週を比較から外す。', 'VOC analysis: better e-commerce classification (fulfilment errors, self-service for cancellations and redelivery, refund delays), column mapping prefers Case Reason and Date Opened, self-introductions in e-mails are masked, a warning when the industry does not fit, monthly volume filled from VOC when empty, and unusual weeks left out of the impact baseline.'],
   ['2.1.0', '2026-12-24', 'VOC分析を追加。Salesforceのケースの件名・説明を伏せ字にしてから、用件・不満の種類・防げた問い合わせかを分類し、呼量削減・ROI、タスク、FAQ・スクリプト・研修、QBR、効果測定につなぐ。AIの分類は無料枠の上限に当たると待って続ける。利用規約の第6条（データの取り扱い）を更新。', 'Added VOC analysis: Salesforce case subjects and descriptions are masked, then classified by reason, pain point and preventability, feeding Deflection & ROI, Tasks, FAQ/script/training, the QBR and Impact. AI classification waits and continues on free-tier rate limits. Terms §6 (data) updated.'],
   ['2.0.2', '2026-12-24', 'AIのアクセスコードを、AIパネルの中でそのまま入力できるようにした（違うときはその場で知らせる）。', 'The AI access code can be entered right in the AI panel (with a clear message when it is wrong).'],
   ['2.0.1', '2026-12-24', 'AIの接続先にGroq（無料枠）を選べるようにした。長いロールプレイ、無料枠の上限、AIの返答の読み取りに対応。ツール内の案内文をVercel版に合わせた。', 'AI can use Groq (free tier). Handles long role-plays, free-tier limits and AI JSON replies; tool notes updated for the Vercel build.'],

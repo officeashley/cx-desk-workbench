@@ -86,3 +86,17 @@ test('VOC sample: aggregates keep no personal data and shares add up to 100', ()
   assert.ok(ev("C.voc.R.find(r => r.n.startsWith('書類の再送')).cls.prevent") > 0);
   assert.equal(ev("kdef('vprev').u"), '件');
 });
+test('VOC: column roles prefer Case Reason and Date Opened; e-commerce themes; self-introductions are masked', () => {
+  const m = JSON.parse(ev("JSON.stringify(vocCols(['ケース番号', '作成日時', '完了日時', '種別', 'ケースの理由', '件名', '説明', '取引先責任者: 氏名']))"));
+  assert.deepEqual([m.start, m.reason, m.subject, m.desc], [1, 4, 5, 6]);
+  assert.equal(ev("vocTheme('箱を開けたら商品が破損していた')"), 'quality');
+  assert.equal(ev("vocClass('quality', null, '')"), 'prevent');
+  assert.equal(ev("vocTheme('返品して2週間たつが、まだ返金されない')"), 'delay');
+  assert.equal(ev("vocClass('none', {fd: true}, '明日の配達を土曜日に変更したい')"), 'self'); // self-service wins over the failure-demand flag
+  assert.equal(ev("vocMask('お世話になっております。山田 花子です。')"), 'お世話になっております。［氏名］です。');
+});
+test('VOC → Impact: the start week ignores a one-off spike, and the baseline leaves it out', () => {
+  const P = '[56, 61, 59, 111, 102, 59, 61, 48, 61, 32, 40, 33]';
+  assert.equal(ev(`vocStep(${P})`), 9);
+  assert.deepEqual(JSON.parse(ev(`JSON.stringify(vocWin(${P}, 9))`)), {w: 4, out: 4});
+});
