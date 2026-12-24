@@ -184,6 +184,15 @@ function renderCaseSel() {
   $('caseSel').innerHTML = ST.cases.map(c => `<option value="${esc(c.id)}"${c.id === ST.cur ? ' selected' : ''}>${esc(c.name || L('（無題の案件）', '(Untitled case)'))}${c.demo ? L('（デモ）', ' (demo)') : ''}</option>`).join('');
 }
 function go(v) { if (!MODS[v]) v = 'home'; if (location.hash.slice(1) !== v) location.hash = v; else { VIEW = v; render(); } }
+/* the selected case next to every page title, so it is clear which case a screen is showing (the hub already shows it) */
+const CHIP_ALL = ['playbook', 'legal', 'support'];
+function caseChip() {
+  if (VIEW === 'home') return; const h = $('main').querySelector('.hdr h2'); if (!h) return;
+  const ind = L((TPL[C.industry] || TPL.gen).ja, (TPL[C.industry] || TPL.gen).en).split(/[（(]/)[0].trim();
+  const html = CHIP_ALL.includes(VIEW) ? `<span class="casechip all" title="${esc(L('この画面は案件を切り替えても同じ内容です', 'This screen is the same for every case'))}">${L('全案件に共通', 'Shared by all cases')}</span>`
+    : `<span class="casechip" title="${esc(L('この画面は次の案件の内容です', 'This screen shows this case'))}"><b>${esc(C.name || L('（無題の案件）', '(Untitled case)'))}</b><span class="ci">${esc(ind)}</span>${C.demo ? `<span class="cd">${L('デモ', 'Demo')}</span>` : ''}</span>`;
+  h.insertAdjacentHTML('afterend', html);
+}
 function render() {
   if (!C) return;
   const m = MODS[VIEW] || MODS.home;
@@ -191,6 +200,7 @@ function render() {
   embedShow(m.embed || null);
   try { $('main').innerHTML = m.view(); m.after && m.after(); }
   catch (err) { $('main').innerHTML = typeof viewCrash === 'function' ? viewCrash(VIEW, err) : '<p>Error</p>'; }
+  caseChip();
   aiQuick();
   window.claude?.hot?.snapshot?.(() => ({view: VIEW}));
 }

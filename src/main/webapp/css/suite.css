@@ -166,3 +166,4 @@ td.soon input{border-color:#6b5320;color:var(--warn)}
 .vocCand{display:grid;gap:8px}.vocCand .vc{align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--el)}.vocCand .vc input{margin-top:4px;flex:none}
 .pill.bad{background:rgba(255,107,107,.14);color:var(--bad)}
 .vocMap select{width:100%;max-width:320px}.vocMap td{word-break:break-word}.vocMap td:first-child{width:45%}
+.casechip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 8px;align-self:center;max-width:100%;padding:4px 12px;border:1px solid var(--acc);border-radius:14px;background:var(--soft);font-size:13px;line-height:1.4;color:var(--mute)}.casechip b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}.casechip .ci{font-size:12px}.casechip .cd{white-space:nowrap;font-size:11px;border:1px dashed var(--line);border-radius:6px;padding:0 6px}.casechip.all{border-color:var(--line)}
