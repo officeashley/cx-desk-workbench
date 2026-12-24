@@ -25,8 +25,12 @@ export async function complete(input, tier = 'default', env = process.env) {
       ...(/^(low|medium|high)$/.test(env.AI_REASONING_EFFORT || '') ? {reasoning_effort: env.AI_REASONING_EFFORT} : {})}),
     signal: AbortSignal.timeout(55000)
   });
-  if (r.status === 429) throw Object.assign(Error('rate_limited'), {status: 429});
-  if (r.status === 413) throw Object.assign(Error('too_large'), {status: 413});
+  if (r.status === 429 || r.status === 413) {
+    const body = await r.text().catch(() => ''), ra = parseFloat(r.headers.get('retry-after'));
+    // Groq answers 413 (or 429) "Request too large ... tokens per minute" when one request alone is over the per-minute budget
+    if (r.status === 413 || /request too large|reduce your message size/i.test(body)) throw Object.assign(Error('too_large'), {status: 413});
+    throw Object.assign(Error('rate_limited'), {status: 429, retryAfter: isFinite(ra) ? Math.min(ra, 120) : null, daily: /per day|\(RPD\)|\(TPD\)/i.test(body)});
+  }
   if (!r.ok) throw Error('provider_error');
   const j = await r.json(), ch = j?.choices?.[0], text = ch?.message?.content;
   // a reasoning model can spend the whole output budget on thinking and return no answer

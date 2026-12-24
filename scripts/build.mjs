@@ -13,5 +13,8 @@ const code = process.env.AI_ACCESS_CODE || '';
 if (code && code.length < 8) throw Error('AI_ACCESS_CODE must be at least 8 characters.');
 const mode = aiMode({...process.env, SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key});
 /* Only public values go to the browser. Server secrets (AI key, access code) never do. */
-await writeFile(new URL('js/config.js', out), 'window.SUITE_CONFIG = Object.freeze(' + JSON.stringify({supabaseUrl: url, supabaseKey: key, aiMode: mode}) + ');\n');
+/* AI budget per minute: free tiers (Groq: 8,000 tokens per minute) refuse larger requests, so the browser shortens what it sends */
+const tpm = parseInt(process.env.AI_TPM, 10) || (/groq\.com/i.test(process.env.AI_GATEWAY_BASE_URL || '') ? 8000 : 0);
+const maxOut = parseInt(process.env.AI_MAX_TOKENS, 10) || 0;
+await writeFile(new URL('js/config.js', out), 'window.SUITE_CONFIG = Object.freeze(' + JSON.stringify({supabaseUrl: url, supabaseKey: key, aiMode: mode, aiTpm: tpm, aiMaxTokens: maxOut}) + ');\n');
 console.log('Built dist/ · cloud:', Boolean(url), '· AI:', mode);

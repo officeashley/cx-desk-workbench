@@ -73,7 +73,7 @@
     catch (e) { if (e && e.name === 'AbortError') throw err('aborted', 'aborted'); throw err('network', '通信に失敗しました。'); }
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 || r.status === 403) throw err('not_granted', j.error);
-    if (r.status === 429) throw err('rate_limited', j.error);
+    if (r.status === 429) throw Object.assign(err('rate_limited', j.error), {retryAfter: j.retryAfter || parseFloat(r.headers.get('retry-after')) || null, daily: Boolean(j.daily)});
     if (r.status === 413) throw err('too_large', j.error);
     if (!r.ok) throw err(r.status === 503 ? 'unavailable' : 'failed', j.error || 'AI error');
     return {text: String(j.text || ''), truncated: Boolean(j.truncated)};

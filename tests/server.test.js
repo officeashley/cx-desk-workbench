@@ -108,3 +108,16 @@ test('Groq-style settings: base URL, reasoning effort, too-large requests', () =
     status = 429; assert.equal((await call({headers: h, body: {input: 'x'}})).code, 429);
   } finally { globalThis.fetch = real; }
 }));
+test('Groq free-tier answers: wait time, daily limit, and one request over the per-minute budget', () => withEnv({...AI, AI_ACCESS_CODE: 'long-enough-code', AI_GATEWAY_BASE_URL: 'https://api.groq.com/openai/v1'}, async () => {
+  const real = globalThis.fetch; let next;
+  globalThis.fetch = async () => next();
+  try {
+    const h = {'x-access-code': 'long-enough-code'};
+    next = () => new Response('{"error":{"message":"Rate limit reached on tokens per minute (TPM): Limit 8000, Used 6000, Requested 4000. Please try again in 14.2s."}}', {status: 429, headers: {'retry-after': '15'}});
+    let r = await call({headers: h, body: {input: 'x'}}); assert.equal(r.code, 429); assert.equal(r.body.retryAfter, 15); assert.ok(!r.body.daily);
+    next = () => new Response('{"error":{"message":"Rate limit reached on requests per day (RPD): Limit 100, Used 100"}}', {status: 429});
+    r = await call({headers: h, body: {input: 'x'}}); assert.equal(r.code, 429); assert.equal(r.body.daily, true); assert.match(r.body.error, /今日/);
+    next = () => new Response('{"error":{"message":"Request too large for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Requested 9100, please reduce your message size and try again."}}', {status: 429});
+    r = await call({headers: h, body: {input: 'x'}}); assert.equal(r.code, 413);
+  } finally { globalThis.fetch = real; }
+}));
