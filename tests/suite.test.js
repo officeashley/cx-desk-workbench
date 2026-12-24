@@ -100,3 +100,25 @@ test('VOC → Impact: the start week ignores a one-off spike, and the baseline l
   assert.equal(ev(`vocStep(${P})`), 9);
   assert.deepEqual(JSON.parse(ev(`JSON.stringify(vocWin(${P}, 9))`)), {w: 4, out: 4});
 });
+test('Outbound timeshare: KPI set and appointment funnel arithmetic', () => {
+  const r = ev(`(() => { const c = blankCase('tsob'); c.vol.month = 60000; c.vol.agents = 20; const o = obCalc(c);
+    const ls = c.ob.lists, sh = ls.reduce((a, l) => a + l.sh, 0);
+    const appt = ls.reduce((a, l) => a + 60000 * l.sh / sh * l.rpc / 100 * l.conv / 100, 0), shows = ls.reduce((a, l) => a + 60000 * l.sh / sh * l.rpc / 100 * l.conv / 100 * l.show / 100, 0);
+    return {keys: kkeys(c).join(','), ob: isOb(c), hours: c.hours, appt: o.appt, eAppt: appt, deals: o.deals, eDeals: shows * o.close / 100, rev: o.rev, deal: c.ob.deal, cpa: o.cpa, labor: o.labor, other: o.other,
+      conv: judge('conv', 12, c), dph: judge('dph', 10, c), cmpl: judge('cmpl', 3, c)}; })()`);
+  assert.equal(r.ob, true); assert.equal(r.hours, '11:00-20:00');
+  for (const k of ['dph', 'conn', 'rpc', 'conv', 'show', 'close', 'cpa', 'cmpl']) assert.ok(r.keys.split(',').includes(k), k);
+  assert.ok(!r.keys.split(',').includes('sl'), 'no inbound service level for outbound');
+  assert.ok(Math.abs(r.appt - r.eAppt) < 1e-6); assert.ok(Math.abs(r.deals - r.eDeals) < 1e-6);
+  assert.ok(Math.abs(r.rev - r.deals * r.deal) < 1e-3); assert.ok(Math.abs(r.cpa - (r.labor + r.other) / r.appt) < 1e-6);
+  assert.equal(r.conv, 'ok'); assert.equal(r.dph, 'bad'); assert.equal(r.cmpl, 'bad');
+});
+test('Temu: email KPIs are added and VOC uses the dedicated rows; e-commerce keeps wrong items under returns', () => {
+  const r = ev(`(() => { const t = blankCase('temu'), e = blankCase('ec'), n = (c, s) => { const i = vocReasonIdx(s, '', c.reasons.rows); return i >= 0 ? c.reasons.rows[i].n : ''; };
+    return {keys: kkeys(t).join(','), ecKeys: kkeys(e).join(','), wrong: n(t, '注文と違う商品が届いた'), lost: n(t, '配達済みになっているが届いていない'), track: n(t, '荷物がいつ届くか知りたい。追跡番号を教えて'),
+      scam: n(t, 'Temuを名乗る不審なSMSが来た'), adj: n(t, '差額返金を申請したい'), ecWrong: n(e, '注文と違う色の商品が届いた'), ecBroken: n(e, '箱を開けたら商品が破損していた')}; })()`);
+  assert.ok(r.keys.includes('erl') && r.keys.includes('bl')); assert.ok(!r.ecKeys.includes('erl'));
+  assert.match(r.wrong, /不足・違う商品/); assert.match(r.lost, /^未着/); assert.match(r.track, /^配送状況/);
+  assert.match(r.scam, /^不審な/); assert.match(r.adj, /^差額返金/);
+  assert.match(r.ecWrong, /^返品/); assert.match(r.ecBroken, /^不具合/);
+});

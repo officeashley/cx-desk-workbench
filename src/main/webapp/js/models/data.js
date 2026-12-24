@@ -17,7 +17,19 @@ const KPI_DEF = [
   {k: 'sme', ja: 'SME1人あたりの新人', en: 'New hires per SME', u: '人', ue: 'ppl', d: 1},
   {k: 'tqbq', ja: 'TQとBQのFCR差', en: 'TQ–BQ FCR gap', u: 'pt', d: 1},
   {k: 'qacs', ja: 'QAとCSATの相関 r', en: 'QA–CSAT r', u: '', d: 2, hi: 1},
-  {k: 'hold', ja: '平均保留時間', en: 'Avg hold', u: '秒', ue: 'sec', d: 0}
+  {k: 'hold', ja: '平均保留時間', en: 'Avg hold', u: '秒', ue: 'sec', d: 0},
+  /* outbound (x: 'ob') and email (x: 'em') KPIs: shown only for industries that use them */
+  {k: 'dph', ja: '1時間あたりの架電数（1人）', en: 'Dials per agent-hour', u: '件', ue: '', d: 0, hi: 1, x: 'ob'},
+  {k: 'conn', ja: '接続率（相手が出た割合）', en: 'Connect rate', u: '%', hi: 1, x: 'ob'},
+  {k: 'rpc', ja: '本人接続率', en: 'Right-party contact rate', u: '%', hi: 1, x: 'ob'},
+  {k: 'conv', ja: 'アポ獲得率（本人接続あたり）', en: 'Appointment rate (per RPC)', u: '%', hi: 1, x: 'ob'},
+  {k: 'show', ja: '来場率（宿泊体験・説明会に参加）', en: 'Show rate', u: '%', hi: 1, x: 'ob'},
+  {k: 'close', ja: '成約率（参加者あたり）', en: 'Close rate (per show)', u: '%', hi: 1, x: 'ob'},
+  {k: 'cpa', ja: '1アポあたりの費用', en: 'Cost per appointment', u: '円', ue: 'JPY', d: 0, x: 'ob'},
+  {k: 'cmpl', ja: '苦情・架電停止の依頼率（本人接続あたり）', en: 'Complaint / do-not-call rate (per RPC)', u: '%', x: 'ob'},
+  {k: 'qa', ja: '勧誘ルールの順守率（通話モニタリング）', en: 'Solicitation-rule compliance (monitoring)', u: '%', hi: 1, x: 'ob'},
+  {k: 'erl', ja: 'メールの期限内返信率', en: 'Emails answered on time', u: '%', hi: 1, x: 'em'},
+  {k: 'bl', ja: '期限を過ぎた未返信メール', en: 'Overdue email backlog', u: '件', ue: '', d: 0, x: 'em'}
 ];
 
 /* Playbook = Alex's standards. Thresholds from hearing sheet A-2 (adopted), plus I-2 additions. */
@@ -28,7 +40,10 @@ const PB_DEFAULT = {
     fcr: {dir: 'hi', good: 80, warn: 70}, rcr: {dir: 'lo', good: 10, warn: 20}, tr: {dir: 'lo', good: 5, warn: 10},
     csat: {dir: 'hi', good: 85, warn: 75}, occ: {dir: 'band', good: [80, 88], warn: [75, 92]}, adh: {dir: 'hi', good: 90, warn: 85},
     abs: {dir: 'lo', good: 5, warn: 8}, attr: {dir: 'lo', good: 25, warn: 40}, ret90: {dir: 'hi', good: 85, warn: 70},
-    sme: {dir: 'lo', good: 5, warn: 8}, tqbq: {dir: 'lo', good: 8, warn: 12}, qacs: {dir: 'hi', good: .4, warn: .3}, hold: {dir: 'lo', good: 60, warn: 120}
+    sme: {dir: 'lo', good: 5, warn: 8}, tqbq: {dir: 'lo', good: 8, warn: 12}, qacs: {dir: 'hi', good: .4, warn: .3}, hold: {dir: 'lo', good: 60, warn: 120},
+    /* outbound and email: starting guides, adjust to the client's own history */
+    dph: {dir: 'hi', good: 25, warn: 18}, conn: {dir: 'hi', good: 30, warn: 20}, rpc: {dir: 'hi', good: 20, warn: 12}, conv: {dir: 'hi', good: 12, warn: 7}, show: {dir: 'hi', good: 70, warn: 55},
+    close: {dir: 'hi', good: 15, warn: 10}, cpa: {dir: 'rel', good: 10, warn: 25, plus: true}, cmpl: {dir: 'lo', good: 1, warn: 2}, qa: {dir: 'hi', good: 98, warn: 95}, erl: {dir: 'hi', good: 90, warn: 80}, bl: {dir: 'lo', good: 20, warn: 100}
   },
   principles: [
     'サービスレベルが回復する前に人を減らさない。順番は「立て直し → 呼量削減と自動化 → 人員の最適化」。',
@@ -134,7 +149,12 @@ const LEVERS = {
   bot: {ja: 'シナリオ型チャットボット', en: 'Scripted chatbot', dfl: [20, 25, 30], cut: [0, 0, 0], init: 5000000, mon: 300000},
   genai: {ja: '生成AIの一次受付', en: 'GenAI front door', dfl: [15, 25, 40], cut: [0, 0, 0], init: 3000000, mon: 400000, src: 'market'},
   assist: {ja: 'オペレーター支援（要約・回答候補）', en: 'Agent assist (summaries, answers)', dfl: [0, 0, 0], cut: [10, 15, 20], init: 5000000, mon: 600000},
-  callback: {ja: 'コールバック予約', en: 'Callback booking', dfl: [0, 0, 0], cut: [0, 0, 0], init: 1000000, mon: 50000}
+  callback: {ja: 'コールバック予約', en: 'Callback booking', dfl: [0, 0, 0], cut: [0, 0, 0], init: 1000000, mon: 50000},
+  /* outbound: they remove agent time spent on calls that cannot lead to an appointment */
+  dialer: {ja: '予測発信（プレディクティブ）と留守電の自動判定', en: 'Predictive dialer with answering-machine detection', dfl: [50, 65, 80], cut: [0, 0, 0], init: 1000000, mon: 400000, ob: 1},
+  listq: {ja: 'リストの精査（不通番号・重複・架電禁止の照合）', en: 'List hygiene (invalid numbers, duplicates, do-not-call)', dfl: [40, 60, 80], cut: [0, 0, 0], init: 300000, mon: 100000, ob: 1},
+  besttime: {ja: 'つながる時間帯に架ける（時間帯の最適化）', en: 'Call when people answer (time-of-day)', dfl: [10, 20, 30], cut: [0, 0, 0], init: 200000, mon: 0, ob: 1},
+  presms: {ja: '事前のSMS・メールで架電を予告', en: 'Pre-call SMS / email', dfl: [5, 10, 15], cut: [0, 0, 0], init: 300000, mon: 100000, ob: 1}
 };
 /* Basis of the in-house cost defaults (market, researched 2026-12-24). Shown in the ROI basis card and the outsourcing screen. */
 const COST_BASIS = {
@@ -193,6 +213,31 @@ const TPL = {
     reasons: [
       ['ログイン・アカウント', 20, 8, false, 'genai'], ['使い方', 25, 12, false, 'genai'], ['不具合・障害', 20, 18, false, 'assist'],
       ['請求・契約', 12, 9, false, 'bot'], ['設定・連携', 15, 16, false, 'assist'], ['解約', 8, 12, false, 'none']]},
+  tsob: {ja: 'アウトバウンド：富裕層向けタイムシェア（宿泊体験＋説明会のアポ）', en: 'Outbound: luxury timeshare (stay + presentation appointments)', ob: true,
+    kpis: ['dph', 'conn', 'rpc', 'conv', 'show', 'close', 'cpa', 'aht', 'cmpl', 'qa', 'occ', 'adh', 'abs', 'attr', 'ret90', 'sme'], head: ['rpc', 'conv', 'show', 'cpa', 'cmpl', 'attr'],
+    th: {aht: {dir: 'rel', good: 15, warn: 30}, attr: {dir: 'lo', good: 35, warn: 50}},
+    tgt: {dph: 25, conn: 30, rpc: 20, conv: 12, show: 70, close: 15, cpa: 10000, aht: 5, cmpl: 1, qa: 98, occ: 85, adh: 90, abs: 5, attr: 40, ret90: 75, sme: 5},
+    hours: '11:00-20:00',
+    lbl: {title: ['架電の効率化と売上の試算', 'Dialing efficiency & revenue'], reason: ['架電の結果（1件の架電ごと）', 'Call outcome (per dial)'], vol: ['月間の架電数', 'Monthly dials'], fd: ['ムダ', 'Waste'],
+      fdNote: ['アポにつながらない架電（不在・不通など）に使っている時間の割合。人を増やす前に、ダイヤラーとリストの精査で減らす。', 'Share of agent time on dials that cannot lead to an appointment (no answer, invalid numbers). Cut it with a dialer and list hygiene before adding staff.']},
+    /* share of dials %, handling minutes per dial (incl. wrap-up), wasted time, lever. Starting guides for a mix of cold, inquiry and hotel-guest lists */
+    reasons: [
+      ['不在・留守番電話', 60, 0.6, true, 'dialer'], ['番号が使われていない・誤り', 8, 0.3, true, 'listq'], ['本人以外が出た（家族・受付）', 10, 1.2, false, 'besttime'],
+      ['断られた（関心なし・時間がない）', 12, 2.0, false, 'none'], ['検討中・かけ直しの約束', 5, 3.5, false, 'none'], ['アポ獲得（宿泊体験＋説明会）', 3, 14, false, 'none'],
+      ['架電停止の依頼・苦情', 1.5, 3, false, 'listq'], ['折り返し・問い合わせの受電', 0.5, 6, false, 'none']],
+    lists: [['外部リスト（コールド）', 50, 12, 6, 55], ['資料請求・Web問い合わせ', 30, 35, 20, 70], ['宿泊者・ホテル会員', 20, 30, 15, 75]],
+    note: '電話勧誘販売として特定商取引法の対象。勧誘の前に事業者名・担当者名・勧誘の目的（タイムシェアを販売する説明会への招待であること）を告げ、断られたら再勧誘しない（その日のうちに架電禁止リストへ）。宿泊特典だけを強調して販売目的を伏せると「勧誘目的の不明示」になる。契約にはクーリング・オフ（8日間）と書面交付の義務がある。日本には電話勧誘の拒否登録制度（Do Not Call）がまだないので、自社の架電禁止リストの管理が要。', noteEn: 'Outbound sales calls fall under Japan\'s Act on Specified Commercial Transactions (telephone solicitation). Before pitching, state the company, your name and the purpose (an invitation to a presentation that sells timeshares); after a refusal, do not call again (add the number to the do-not-call list the same day). Stressing only the free stay while hiding the sales purpose counts as not stating the purpose. Contracts carry an 8-day cooling-off period and written-document duties. Japan has no national Do Not Call registry yet, so your own do-not-call list is essential.',
+    ai: 'アウトバウンド（電話勧誘）のセンター。商材は富裕層向けのタイムシェア（バケーション・オーナーシップ）。電話の目的は「宿泊体験＋説明会」の予約（アポ）で、契約は説明会の場で行う。リストは外部リスト（コールド）・資料請求やWeb問い合わせ・宿泊者やホテル会員の3種類で、つながりやすさとアポ率が大きく違う。見るKPIは、1時間あたりの架電数、接続率、本人接続率、アポ獲得率、来場率、成約率、1アポあたりの費用、苦情・架電停止の依頼率、勧誘ルールの順守率。売上はアポの数より来場と成約で決まるので、アポの質（本人の関心・日程・同伴者の確認）と来場までのフォローを重視する。インバウンドの指標（サービスレベル・放棄率）はこのセンターには当てはまらない。特定商取引法（電話勧誘販売：氏名・勧誘目的の明示、再勧誘の禁止、不実告知・威迫困惑の禁止、書面交付、クーリング・オフ8日間）と個人情報保護法（リストの入手元と利用目的）を守る前提で提案し、違反につながる打ち手（目的を伏せた誘い文句、断った人への再架電、過度な特典での誘引）は出さない。'},
+  temu: {ja: '越境EC：TEMUのカスタマーサービス（電話・メール）', en: 'Cross-border e-commerce: Temu customer service (phone & email)', email: true, head: ['sl', 'erl', 'aht', 'fcr', 'csat', 'attr'],
+    th: {aht: {dir: 'rel', good: 15, warn: 30}},
+    tgt: {sl: 80, aban: 5, aht: 7, fcr: 70, rcr: 15, tr: 5, csat: 75, occ: 85, adh: 90, abs: 5, attr: 35, ret90: 80, sme: 5, hold: 60, erl: 90, bl: 20},
+    lever: ALEX_LEVER,
+    reasons: [
+      ['配送状況・遅れ（追跡）', 26, 5, true, 'notify'], ['未着・配達済みなのに届かない', 9, 8, true, 'assist'], ['返品・返金（手続き・返金の時期）', 20, 7, false, 'genai'],
+      ['商品の不足・違う商品・破損・品質', 12, 8, true, 'assist'], ['注文のキャンセル・変更', 8, 5, false, 'bot'], ['支払い・不明な請求・Temuクレジット・クーポン', 10, 7, false, 'assist'],
+      ['差額返金・遅配補償', 5, 6, false, 'faq'], ['アカウント・ログイン・個人情報', 5, 6, false, 'genai'], ['不審なメール・SMS・電話の確認', 2, 6, false, 'faq'], ['苦情', 3, 12, false, 'none']],
+    note: '越境ECは配送日数が長く「いまどこにあるか」が最多。返品は購入から90日以内・1注文の初回は無料（同じ注文の2回目以降は送料500円）など、ポリシーを正確に案内する（2026年12月時点の公開情報。差額返金・遅配補償の条件も含め、台本に入れる前に最新の公式ヘルプで確認）。メールは件数と期限内返信率を電話とは別に管理する。', noteEn: 'Cross-border delivery takes long, so "where is my parcel" is the top contact. Explain policies exactly, e.g. returns within 90 days of purchase, the first return per order free (later returns on the same order ¥500 shipping) — public information as of December 2026; check the latest official help, including price adjustment and late-delivery credit terms, before putting it in a script. Track email volume and replies within the deadline separately from phone.',
+    ai: '越境ECのTemuの日本向けカスタマーサービス。窓口は電話とメール。問い合わせは配送状況・遅れ、未着、返品・返金、商品の不足や破損、支払い・不明な請求・Temuクレジット、差額返金・遅配補償、アカウント、不審なメールやSMSの確認が中心。返品・返金・差額返金・遅配補償にはTemuの公式ポリシーがあり、条件は変わることがあるので、案内文や台本は最新の公式ヘルプに合わせる前提で書く。メールは期限内返信率と期限切れの未返信件数で管理し、電話のサービスレベルとは別に要員を見積もる。なりすましの詐欺メール・SMSへの注意喚起も応対の一部。'},
   gen: {ja: '汎用', en: 'General', th: {},
     tgt: {sl: 80, aban: 3, aht: 8, fcr: 80, rcr: 10, tr: 5, csat: 85, occ: 85, adh: 90, abs: 5, attr: 25, ret90: 85, sme: 5},
     reasons: [['状況確認', 20, 6, true, 'notify'], ['手続き・変更', 25, 8, false, 'ivr'], ['問い合わせ・相談', 30, 10, false, 'assist'], ['不具合・苦情', 15, 13, false, 'none'], ['その他', 10, 8, false, 'none']]}
@@ -220,10 +265,11 @@ function blankCase(ind = 'gen') {
   const T = TPL[ind] || TPL.gen;
   return {
     id: uid(), name: '', industry: ind, demo: false, created: Date.now(), updated: Date.now(), start: today(),
-    seats: null, hc: null, hours: '9:00-18:00', temp: false,
+    seats: null, hc: null, hours: T.hours || '9:00-18:00', temp: false,
     kpi: {base: {}, cur: {}, tgt: clone(T.tgt)},
     vol: {month: null, agents: null, days: 21, shrink: 30, occT: 85, hpf: 160, fte: 300000, slSec: 20},
     rmap: {}, notes: '', itv: '',
+    ob: {deal: 3000000, stay: 40000, other: 0, lists: (T.lists || []).map(l => ({n: l[0], sh: l[1], rpc: l[2], conv: l[3], show: l[4]})), tgtA: null, appt: null, dials: null, conn: null, rpc: null, login: null, plan: null, slot: '15:00', log: []},
     reasons: {scn: 1, rows: T.reasons.map(r => ({n: r[0], sh: r[1], aht: r[2], fd: r[3], lv: r[4], dfl: null, cut: null})), inv: {}},
     rta: {cur: {slot: '10:30', fc: null, act: null, plan: null, login: null, avail: null, q: null, wait: null, slI: null, acw: null}, log: []},
     ppl: {tab: 'train', grid: clone(PB_DEFAULT.grid), batches: [], why: [], cost: {hc: null, attr: null, rec: 400000, wk: 2, wage: 1580, trn: 30, trnRate: 3000, ramp: 3, loss: 35, vac: 50000}, shifts: '', vari: false, mlim: 45},

@@ -4,6 +4,10 @@ let SIDX = null;
 const SKIND = {view: ['画面', 'Screen'], sec: ['見出し', 'Section'], fld: ['項目', 'Field'], tab: ['タブ', 'Tab'], task: ['タスク', 'Task'], pb: ['プレイブック', 'Playbook'], kpi: ['KPI', 'KPI'], case: ['案件', 'Case'], act: ['操作', 'Action']};
 /* words people type that are not printed on the screen as such */
 const SALIAS = [
+  ['アウトバウンド 架電 アポ 来場 成約 タイムシェア リスト 歩留まり funnel outbound appointment', 'automation', {sel: '#obCard', ja: 'アポから成約までの試算', en: 'Dials to contracts'}],
+  ['アポのペース 目標アポ 架電数 当日 outbound pace', 'rta', {ja: '当日運用（アウトバウンド）', en: 'Intraday (outbound)'}],
+  ['特商法 特定商取引法 電話勧誘 再勧誘 架電停止 クーリングオフ do not call', 'home', {sel: '#indNote', ja: '案件ハブ（この業種の注意）', en: 'Case hub (industry notes)'}],
+  ['TEMU Temu テム 越境EC 越境 返品 返金 差額返金 遅配補償 タイムシェア マリオット 宿泊体験 説明会 業種 cross-border timeshare industry', 'home', {sel: '#indNote', ja: '案件ハブ（業種と注意）', en: 'Case hub (industry and notes)'}],
   ['VOC 顧客の声 お客さまの声 ケース 件名 不満 苦情 分類 FAQ voice of customer complaints', 'voc', {ja: 'VOC分析', en: 'VOC analysis'}],
   ['防げた問い合わせ なくすべき 失敗需要 failure demand preventable', 'voc', {sel: '#vocC1', ja: '呼量削減・ROIに反映', en: 'Apply to Deflection & ROI'}],
   ['ROI 投資対効果 回収 費用対効果 根拠', 'automation', {sel: '#arWhy', ja: 'ROIの計算と根拠', en: 'How the ROI is calculated'}],

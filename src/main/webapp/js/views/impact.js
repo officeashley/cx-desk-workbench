@@ -1,6 +1,7 @@
 'use strict';
 /* Impact measurement: before/after with 2σ rule, pilot vs control (difference-in-differences) */
 const IMP_K = ['sl', 'aban', 'aht', 'fcr', 'rcr', 'csat', 'tr', 'occ', 'adh', 'abs', 'hold', 'vprev', 'vtotal'];
+const impKeys = () => isOb() ? kkeys().concat(['vprev', 'vtotal']) : IMP_K.concat(indT().email ? ['erl', 'bl'] : []);
 function impRows(c = C) { return c.imp.data[c.imp.metric] || (c.imp.data[c.imp.metric] = []); }
 function impCalc(c = C) {
   const rows = impRows(c); if (rows.length < 3) return null;
@@ -34,7 +35,7 @@ reg({
     const rows = impRows();
     return `<div class="hdr"><h2>${L('効果測定', 'Impact measurement')}</h2></div>${discl('stat')}
     <p class="lead">${L('導入前と導入後の週次の数字を比べ、変化が導入前の週ごとのぶれ（標準偏差）の2倍を超えたら「効果あり」と判定します。パイロットと対照のチームを入れると、季節や全体の動きを除いた差（差の差）も出します。', 'Compares weekly values before and after; a change beyond 2× the baseline weekly SD counts as effective. Pilot vs control gives difference-in-differences.')}</p>
-    <div class="card"><div class="fg">${fld('imp.metric', L('指標', 'Metric'), {t: 'sel', opts: IMP_K.map(k => [k, kname(k)])})}${fld('imp.start', L('導入した週', 'Start week'), {t: 'sel', opts: rows.map((r, i) => [i, r.w || String(i + 1)]).slice(1)})}${fld('imp.win', L('比べる期間', 'Window'), {t: 'num', unit: L('週', 'w')})}</div></div>
+    <div class="card"><div class="fg">${fld('imp.metric', L('指標', 'Metric'), {t: 'sel', opts: impKeys().map(k => [k, kname(k)])})}${fld('imp.start', L('導入した週', 'Start week'), {t: 'sel', opts: rows.map((r, i) => [i, r.w || String(i + 1)]).slice(1)})}${fld('imp.win', L('比べる期間', 'Window'), {t: 'num', unit: L('週', 'w')})}</div></div>
     <div class="card" id="impRes">${impRes()}</div>
     <div class="card"><svg id="impSvg" class="ch" role="img" aria-label="trend"></svg><div class="legend" id="impLeg"></div></div>
     <div class="card"><div class="hdr"><h3 style="margin:0">${L('週次データ', 'Weekly data')}</h3><span class="sp"></span><button class="btn sm" id="impPaste">${L('CSVを貼り付け', 'Paste CSV')}</button><button class="btn sm" id="impAdd">＋ ${L('週を追加', 'Add week')}</button></div>

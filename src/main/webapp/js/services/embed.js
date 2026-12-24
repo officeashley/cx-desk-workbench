@@ -24,10 +24,17 @@ function embedVoc() {
     themes: v.T.filter(t => t.k !== 'none').slice(0, 6).map(t => ({k: t.k, ja: lab(t.k), cnt: t.cnt, ex: (v.EX[t.k] || []).slice(0, 2)})),
     out: {faq: cut(v.out?.faq), script: cut(v.out?.script), train: cut(v.out?.train)}};
 }
+/* outbound plan for the WFM planner and the other tools: dials, rates and lists (starting guides unless the case has actuals) */
+function embedOb() {
+  const k = x => { const v = num(C.kpi.cur[x]); return isFinite(v) ? v : num(C.kpi.tgt[x]); }, r = typeof obCalc === 'function' ? obCalc() : null;
+  return {dialsMonth: nz(C.vol.month), dph: k('dph'), rpc: isFinite(k('rpc')) ? k('rpc') : r?.rpcR, conv: isFinite(k('conv')) ? k('conv') : r?.convR, show: isFinite(k('show')) ? k('show') : r?.showR, aht: k('aht'), hours: C.hours,
+    apptMonth: r ? Math.round(r.appt) : null, lists: (C.ob?.lists || []).map(l => ({n: String(l.n || '').slice(0, 40), sh: num(l.sh), rpc: num(l.rpc), conv: num(l.conv), show: num(l.show)})),
+    perDial: (C.reasons.rows || []).map(x => ({n: String(x.n || '').slice(0, 40), sh: num(x.sh), aht: num(x.aht)}))};
+}
 function embedPayload() {
   return {suite: 'cx-suite', v: 1, caseId: C.id, lang: LANG,
-    case: {name: C.name, industry: C.industry, industryName: (TPL[C.industry] || TPL.gen).ja, seats: C.seats, hc: C.hc, hours: C.hours, demo: !!C.demo},
-    kpi: {base: C.kpi.base, cur: C.kpi.cur, tgt: C.kpi.tgt}, vol: C.vol, voc: embedVoc()};
+    case: {name: C.name, industry: C.industry, industryName: (TPL[C.industry] || TPL.gen).ja, ob: isOb(), email: !!indT().email, seats: C.seats, hc: C.hc, hours: C.hours, demo: !!C.demo},
+    kpi: {base: C.kpi.base, cur: C.kpi.cur, tgt: C.kpi.tgt}, vol: C.vol, voc: embedVoc(), obm: isOb() ? embedOb() : null};
 }
 function embedHosts() {
   const host = $('embeds'); if (host.children.length) return;

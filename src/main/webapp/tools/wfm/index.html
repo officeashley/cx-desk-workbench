@@ -351,7 +351,9 @@ const LG=(ja,en)=>LANG==='en'?en:ja;
 const JPRE=/[\u3040-\u30ff\u3400-\u9fff\uff01-\uff5e]/;
 const TRA={'aria-label':1,title:1,placeholder:1};
 function tr(x){if(LANG!=='en'||typeof x!=='string'||!JPRE.test(x))return x;const v=EN[x];if(v!=null)return v;for(const p of ENP){if(p[0].test(x))return x.replace(p[0],p[1]);}return x;}
-const EN={
+const EN={'メール':'Email','メール（期限内に返信）':'Email (reply within deadline)','1件あたりの処理時間':'Handling time per item','平日のメール件数（1日）':'Weekday emails (per day)',
+'メールは待ち行列ではなく、期限内に返信すればよい仕事です。「件数×処理時間÷目標稼働率」を必要量にします。時間帯の波で、メールを処理する時間を指定します（電話の少ない時間に寄せると、同じ人数で電話のサービスレベルを守りやすくなります）。':'Email is not a queue: it only has to be answered within a deadline. Workload = items × handling time ÷ target occupancy. Use the hourly wave to set when emails are worked (putting them in quieter phone hours helps protect the phone service level with the same people).',
+'発信（アポ獲得）':'Outbound (appointments)','確認連絡（来場前）':'Pre-visit confirmations','受電（折り返し）':'Inbound (callbacks)',
 '育成中':'Developing','一人前':'Proficient','ベテラン':'Veteran',
 '電話':'Phone','チャット':'Chat','発信':'Outbound','リーダー':'Leader',
 '午前ピーク':'Morning peak','2山':'Two peaks','夕方ピーク':'Evening peak','フラット':'Flat',
@@ -465,7 +467,9 @@ const DOW=['月','火','水','木','金','土','日'],DOW_EN=['Mon','Tue','Wed',
 const dw=i=>LANG==='en'?DOW_EN[i]:DOW[i];
 const WPM=52/12;
 const BK=['newbie','grow','std','vet'],BL=['NEWBIE','育成中','一人前','ベテラン'];
-const QT={voice:'電話',chat:'チャット',out:'発信'};
+const QT={voice:'電話',chat:'チャット',out:'発信',email:'メール'};
+/* deferred work (no queueing): outbound dials and emails answered within a deadline */
+const DEFQ=q=>!!q&&(q.type==='out'||q.type==='email');
 const CL=(window.claude&&typeof window.claude.use==='function')?window.claude:null;
 const downloadsPromise=CL?CL.use('downloads').catch(()=>null):Promise.resolve(null);
 const pad2=n=>String(n).padStart(2,'0');
@@ -592,7 +596,7 @@ function computeReq(slOverride){
         const hr=S.open+(k>>1),mod=S.open*2+k;let v=0;
         if(q.src==='data'&&q.data)v=(q.data.vol[d][mod]||0)*(q.scale||1)*sf;
         else if(hr>=q.from&&hr<q.to&&wsum>0)v=q.daily*(q.dow[d]||0)*sf*Math.max(0,q.hw[hr]||0)/wsum/2;
-        const A=v*q.aht/1800,tgt=((slOverride!=null&&q.type!=='out')?slOverride:q.sl)/100;let n=0;
+        const A=v*q.aht/1800,tgt=((slOverride!=null&&!DEFQ(q))?slOverride:q.sl)/100;let n=0;
         if(v>0){
           if(q.type==='voice')n=needAgents(A,q.aht,q.sec,tgt,q.occ/100,q.min);
           else if(q.type==='chat'){const m=needAgents(A,q.aht,q.sec,tgt,q.occ/100,0);n=Math.max(q.min,Math.ceil(m/Math.max(1,q.conc)));}
@@ -773,7 +777,7 @@ function buildSchedule(Rq,M){
   /* 5) overtime to close remaining gaps */
   smes.forEach(p=>DOW.forEach((x,d)=>clearAlloc(E,p,d)));
   smes.forEach(p=>p.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))allocAt(E,p,d,k);}));
-  E.below=(qi,d,k)=>{const x=Rq.Q[qi].days[d].sl[k];if(x.v<=0)return false;const q=S.queues[qi],tg=q.type==='out'?0.95:q.sl/100;return val(qi,d,k,C[qi][d][k])/x.v<tg-0.005;};
+  E.below=(qi,d,k)=>{const x=Rq.Q[qi].days[d].sl[k];if(x.v<=0)return false;const q=S.queues[qi],tg=DEFQ(q)?0.95:q.sl/100;return val(qi,d,k,C[qi][d][k])/x.v<tg-0.005;};
   extendOT(E,agents);
   /* 6) final routing per slot */
   reallocAll(E,people);
@@ -796,10 +800,10 @@ function buildSchedule(Rq,M){
   assign(EV,svs,'FT',false);improve(EV,svs,3);optimizeBreaks(EV,svs);
   /* 8) evaluation */
   const qRes=S.queues.map((q,qi)=>{
-    let wv=0,ws=0,short=0;const days=DOW.map((x,d)=>{let dv=0,dsum=0;const sl=Array.from(C[qi][d],(c,k)=>{const y=Rq.Q[qi].days[d].sl[k];if(y.v<=0)return null;const v=val(qi,d,k,c)/y.v;dv+=y.v;dsum+=y.v*v;if(v<(q.type==='out'?0.95:q.sl/100)-0.005)short++;return v;});wv+=dv;ws+=dsum;return{sl:sl,avg:dv?dsum/dv:null};});
+    let wv=0,ws=0,short=0;const days=DOW.map((x,d)=>{let dv=0,dsum=0;const sl=Array.from(C[qi][d],(c,k)=>{const y=Rq.Q[qi].days[d].sl[k];if(y.v<=0)return null;const v=val(qi,d,k,c)/y.v;dv+=y.v;dsum+=y.v*v;if(v<(DEFQ(q)?0.95:q.sl/100)-0.005)short++;return v;});wv+=dv;ws+=dsum;return{sl:sl,avg:dv?dsum/dv:null};});
     return{days:days,week:wv?ws/wv:null,short:short,vol:wv};
   });
-  let inV=0,inS=0;qRes.forEach((r,qi)=>{if(S.queues[qi].type!=='out'&&r.week!=null){inV+=r.vol;inS+=r.vol*r.week;}});
+  let inV=0,inS=0;qRes.forEach((r,qi)=>{if(!DEFQ(S.queues[qi])&&r.week!=null){inV+=r.vol;inS+=r.vol*r.week;}});
   let rMax=0,rOver=0,rRed=0,noSme=0,ldShort=0,svShort=0;
   const ratio=DOW.map((x,d)=>openD[d]?Array.from(NB[d],(nb,k)=>{
     if(LDC[0][d][k]<ldT[0][d][k]-1e-9)ldShort++;if(SVC[0][d][k]<svT[0][d][k]-1e-9)svShort++;
@@ -902,14 +906,14 @@ function queueEditor(){
     c.append(h('div',{class:'qhead'},h('span',{class:'dot cq-'+editQ}),name,
       S.queues.length>1?h('button',{type:'button',class:'btn small',onclick:()=>{const id=q.id;S.queues.splice(editQ,1);S.members.forEach(m=>{m.sk=(m.sk||[]).filter(x=>x!==id);if(!m.sk.length)m.sk=[S.queues[0].id];});editQ=0;renderSettings();changed();}},'削除'):null));
     c.append(h('div',{class:'grid2'},
-      selField('種類',[{v:'voice',label:'電話（受電）'},{v:'chat',label:'チャット'},{v:'out',label:'発信（アウトバウンド）'}],()=>q.type,v=>{q.type=v;render();changed();}).el,
+      selField('種類',[{v:'voice',label:'電話（受電）'},{v:'chat',label:'チャット'},{v:'out',label:'発信（アウトバウンド）'},{v:'email',label:'メール（期限内に返信）'}],()=>q.type,v=>{q.type=v;render();changed();}).el,
       h('div',{class:'grid2'},selField('受付開始',hourOpts(0,23),()=>q.from,v=>{q.from=v;render();changed();}).el,selField('受付終了',hourOpts(1,24),()=>q.to,v=>{q.to=v;render();changed();}).el)));
     const t=q.type;
     c.append(h('div',{class:'grid2',style:'margin-top:10px'},
-      numField(t==='out'?'1件あたりの処理時間（不在含む）':'AHT（平均処理時間）',()=>q.aht,v=>{q.aht=v;},{min:10,max:7200,step:5,unit:'秒'}),
-      t==='out'?numField('目標稼働率',()=>q.occ,v=>{q.occ=v;},{min:30,max:100,step:1,unit:'%'}):numField('最大稼働率',()=>q.occ,v=>{q.occ=v;},{min:30,max:100,step:1,unit:'%'}),
-      t!=='out'?numField('サービスレベル目標',()=>q.sl,v=>{q.sl=v;},{min:10,max:99,step:1,unit:'%'}):null,
-      t!=='out'?numField('…を何秒以内に',()=>q.sec,v=>{q.sec=v;},{min:1,max:3600,step:1,unit:'秒'}):null,
+      numField(t==='out'?'1件あたりの処理時間（不在含む）':t==='email'?'1件あたりの処理時間':'AHT（平均処理時間）',()=>q.aht,v=>{q.aht=v;},{min:10,max:7200,step:5,unit:'秒'}),
+      DEFQ(q)?numField('目標稼働率',()=>q.occ,v=>{q.occ=v;},{min:30,max:100,step:1,unit:'%'}):numField('最大稼働率',()=>q.occ,v=>{q.occ=v;},{min:30,max:100,step:1,unit:'%'}),
+      !DEFQ(q)?numField('サービスレベル目標',()=>q.sl,v=>{q.sl=v;},{min:10,max:99,step:1,unit:'%'}):null,
+      !DEFQ(q)?numField('…を何秒以内に',()=>q.sec,v=>{q.sec=v;},{min:1,max:3600,step:1,unit:'秒'}):null,
       t==='chat'?numField('同時対応数',()=>q.conc,v=>{q.conc=v;},{min:1,max:6,step:1,unit:'件'}):null,
       numField('最低配置（受付中）',()=>q.min,v=>{q.min=Math.round(v);},{min:0,max:50,step:1,unit:'人'}),
       S.revType==='call'?numField(t==='out'?'1件あたりの単価（発信）':'1件あたりの単価',()=>q.price,v=>{q.price=v;},{min:0,max:50000,step:10,unit:'円'}):null));
@@ -919,12 +923,12 @@ function queueEditor(){
         h('div',{class:'grid2',style:'margin-top:8px'},numField('実績に対する倍率',()=>q.scale,v=>{q.scale=v;},{min:0,max:5,step:0.05,unit:'倍'}),
           h('div',{class:'nf'},h('span',null,'\u00a0'),h('button',{type:'button',class:'btn small',onclick:()=>{q.src='model';render();changed();}},'モデルの入力に戻す')))));
     }else{
-      c.append(h('div',{class:'grid2',style:'margin-top:10px'},numField(t==='out'?'平日の発信件数（1日）':'平日の基準件数（1日）',()=>q.daily,v=>{q.daily=v;},{min:0,max:500000,step:10,unit:'件'}),
+      c.append(h('div',{class:'grid2',style:'margin-top:10px'},numField(t==='out'?'平日の発信件数（1日）':t==='email'?'平日のメール件数（1日）':'平日の基準件数（1日）',()=>q.daily,v=>{q.daily=v;},{min:0,max:500000,step:10,unit:'件'}),
         q.data?h('div',{class:'nf'},h('span',null,'\u00a0'),h('button',{type:'button',class:'btn small',onclick:()=>{q.src='data';render();changed();}},'実績データに戻す')):h('div')));
       c.append(h('div',{class:'sub-l'},'時間帯の波（棒をドラッグ）'),waveEditor(q));
       c.append(h('div',{class:'sub-l'},'曜日係数（0で休み）'),h('div',{class:'dow'},DOW.map((d,i)=>{const inp=h('input',{type:'number',min:0,max:5,step:0.05,value:q.dow[i],'aria-label':LG(q.name+' '+d+'曜の係数',tr(q.name)+' '+DOW_EN[i]+' factor')});inp.addEventListener('input',()=>{const v=parseFloat(inp.value);if(isNaN(v))return;q.dow[i]=clamp(v,0,5);changed();});return h('label',null,dw(i),inp);})));
     }
-    c.append(h('p',{class:'help'},t==='chat'?'チャットは「同時対応数」ぶんの窓口を1人が持つとして、必要な窓口数をErlang Cで出し、同時対応数で割って人数にします。AHTは同時対応しているときの1件の対応時間を入れてください。':t==='out'?'発信は待ち行列ではないので、「件数×処理時間÷目標稼働率」を必要量にします。時間帯の波で、発信する時間を指定します。':'電話はErlang Cで、サービスレベル目標を満たす人数を出します。'));
+    c.append(h('p',{class:'help'},t==='chat'?'チャットは「同時対応数」ぶんの窓口を1人が持つとして、必要な窓口数をErlang Cで出し、同時対応数で割って人数にします。AHTは同時対応しているときの1件の対応時間を入れてください。':t==='email'?'メールは待ち行列ではなく、期限内に返信すればよい仕事です。「件数×処理時間÷目標稼働率」を必要量にします。時間帯の波で、メールを処理する時間を指定します（電話の少ない時間に寄せると、同じ人数で電話のサービスレベルを守りやすくなります）。':t==='out'?'発信は待ち行列ではないので、「件数×処理時間÷目標稼働率」を必要量にします。時間帯の波で、発信する時間を指定します。':'電話はErlang Cで、サービスレベル目標を満たす人数を出します。'));
     box.append(c);
   }
   box.render=render;render();return box;
@@ -1036,9 +1040,9 @@ function renderKPIs(){
   const rm=SC.rMax,rmTxt=ST.nb===0?'—':rm===Infinity?'SME不在':one(rm)+'人';
   const rmCls=rm===Infinity||rm>S.smeMax+1e-9?'bad':rm>S.smeRatio+1e-9?'mid':(rm>0?'good':null);
   const lack=(ST.sme<smeN)||(S.ldCount<ldN)||(S.svCount<svN);
-  const outQ=S.queues.map((q,i)=>i).filter(i=>S.queues[i].type==='out'&&SC.qRes[i].week!=null);
-  const outTxt=outQ.length?LG('発信の達成率 ','Outbound completion ')+pct(outQ.reduce((a,i)=>a+SC.qRes[i].week*SC.qRes[i].vol,0)/Math.max(1,outQ.reduce((a,i)=>a+SC.qRes[i].vol,0))):'受電・チャットの加重平均';
-  const tgt=S.queues.filter(q=>q.type!=='out').reduce((a,q)=>Math.max(a,q.sl),0)/100;
+  const outQ=S.queues.map((q,i)=>i).filter(i=>DEFQ(S.queues[i])&&SC.qRes[i].week!=null),outHasM=outQ.some(i=>S.queues[i].type==='email'),outHasO=outQ.some(i=>S.queues[i].type==='out');
+  const outTxt=outQ.length?(outHasM&&outHasO?LG('発信・メールの達成率 ','Outbound & email completion '):outHasM?LG('メールの処理率 ','Email completion '):LG('発信の達成率 ','Outbound completion '))+pct(outQ.reduce((a,i)=>a+SC.qRes[i].week*SC.qRes[i].vol,0)/Math.max(1,outQ.reduce((a,i)=>a+SC.qRes[i].vol,0))):'受電・チャットの加重平均';
+  const tgt=S.queues.filter(q=>!DEFQ(q)).reduce((a,q)=>Math.max(a,q.sl),0)/100;
   k.append(
     tile('必要なエージェント（在籍）',LG(need+'人',String(need)),LG('いま'+ST.heads+'人（'+sgn(diff)+'）','Now '+ST.heads+' ('+sgn(diff)+')'),diff<0?'bad':null),
     tile('必要なSME・リーダー・SV',LG('SME '+smeN+'／LD '+ldN+'／SV '+svN,'SME '+smeN+' / LD '+ldN+' / SV '+svN),LG('いま '+ST.sme+'／'+S.ldCount+'／'+S.svCount,'Now '+ST.sme+' / '+S.ldCount+' / '+S.svCount),lack?'bad':null,true),
@@ -1080,6 +1084,7 @@ const roleOf=p=>p.li==='SV'?'SV':p.li==='LD'?LG('リーダー','Leader'):p.sme?'
 const clsOf=p=>p.li==='SV'?'sv':p.li==='LD'?'ld':p.sme?'sme':String(p.band);
 
 function viewNeed(root){
+  {const sp=suitePlanPanel();if(sp)root.append(sp);}
   const nS=R.nS,sf=S.seasons[S.season]||1;
   const seasonName={normal:'通常期',peak:'繁忙期',low:'閑散期'}[S.season];
   const p1=panel('曜日×時間帯の必要人数',LG('席にいるべきエージェントの実人数（30分ごと・成熟度と欠勤の見込み込み）。'+seasonName+'（×'+sf+'）','Agents who need to be in their seats (per 30 minutes, including proficiency and expected absence). '+tr(seasonName)+' (×'+sf+')'));
@@ -1130,7 +1135,7 @@ function viewNeed(root){
   if(!SENS){SENS=[];for(let t=60;t<=95;t+=5){const Rq=computeReq(t),Pp=plan(Rq,ST),F=financePlan(Rq,Pp,ST);SENS.push({t:t,heads:Math.ceil(Pp.agentHeads-1e-9),profit:F.profit});}}
   const p4=panel('サービスレベル目標を変えると','電話・チャットの目標をそろえて変えた場合の、必要エージェント数と月間の営業利益（必要人数ぴったりで組めた場合の概算）。');
   const sw=600,sh=210,base=150,bw=sw/SENS.length;let mx=1;SENS.forEach(x=>{if(x.heads>mx)mx=x.heads;});
-  const curT=S.queues.find(q=>q.type!=='out');let near=SENS[0];if(curT)SENS.forEach(x=>{if(Math.abs(x.t-curT.sl)<Math.abs(near.t-curT.sl))near=x;});
+  const curT=S.queues.find(q=>!DEFQ(q));let near=SENS[0];if(curT)SENS.forEach(x=>{if(Math.abs(x.t-curT.sl)<Math.abs(near.t-curT.sl))near=x;});
   const sv=s('svg',{viewBox:'0 0 '+sw+' '+sh,style:'width:100%;max-width:720px;min-width:480px;display:block',role:'img','aria-label':'サービスレベル目標と必要人数・利益'});
   SENS.forEach((x,i)=>{const bh=x.heads/mx*(base-28),cx=i*bw+bw/2;sv.append(s('rect',{x:i*bw+10,y:base-bh,width:bw-20,height:bh,rx:4,class:'sens-b'+(x===near?' cur':'')}),s('text',{x:cx,y:base-bh-6,class:'sens-v'},x.heads+'人'),s('text',{x:cx,y:base+18,class:'ax ax-m'},x.t+'%'),s('text',{x:cx,y:base+40,class:'sens-p '+(x.profit<0?'neg':'pos')},man(x.profit)));});
   sv.append(s('text',{x:4,y:sh-4,class:'ax'},'下段：月間の営業利益'));
@@ -1154,9 +1159,9 @@ function viewSchedule(root){
     const need=Math.ceil(P.agentHeads-1e-9);
     S.queues.forEach((q,qi)=>{
       const res=SC.qRes[qi];if(res.week==null)return;
-      const tg=q.type==='out'?0.95:q.sl/100;const cnt=[];for(let k=0;k<nS;k++){let c=0;openDays.forEach(dd=>{const v=res.days[dd].sl[k];if(v!=null&&v<tg-0.005)c++;});cnt.push(c);}
+      const tg=DEFQ(q)?0.95:q.sl/100;const cnt=[];for(let k=0;k<nS;k++){let c=0;openDays.forEach(dd=>{const v=res.days[dd].sl[k];if(v!=null&&v<tg-0.005)c++;});cnt.push(c);}
       const ranges=[];for(let k=0;k<nS;k++){if(cnt[k]>=2){let e=k,m=cnt[k];while(e+1<nS&&cnt[e+1]>=2){e++;m=Math.max(m,cnt[e]);}ranges.push(slotLabel(k)+'–'+slotLabel(e+1)+LG('（'+m+'日）',' ('+m+' days)'));k=e;}}
-      const lab=q.type==='out'?LG('発信の達成率','outbound completion'):LG('サービスレベル','service level');
+      const lab=q.type==='email'?LG('メールの処理率','email completion'):q.type==='out'?LG('発信の達成率','outbound completion'):LG('サービスレベル','service level');
       if(ranges.length){const capShort=ST.skCap[qi].std<P.qH[qi];add2('warn',LANG==='en'?tr(q.name)+': '+lab+' falls below target every week in '+ranges.join(', ')+'. '+(capShort?'Not enough people have the '+tr(q.name)+' skill. Add or train people with this skill.':ST.heads<need?'Total headcount is too low.':'Headcount and skills are sufficient in theory, so the shift shapes do not match the demand curve. Adding short PT shifts in these slots or raising the overtime cap should help.'):q.name+'：'+lab+'が毎週くり返し目標を下回る時間帯 '+ranges.join('、')+'。'+(capShort?q.name+'のスキルを持つ人が足りません。スキルを持つ人を増やすか育成してください。':ST.heads<need?'人数そのものが足りていません。':'人数とスキルは理論上足りているので、シフトの形が需要の波に合っていません。この時間帯に入れる短時間のPTを増やすか、残業の上限を見直すと埋まりやすくなります。'));}
       else add2('ok',LG(q.name+'：週の'+lab+'は'+pct(res.week)+'で、くり返し目標を下回る時間帯はありません。',tr(q.name)+': weekly '+lab+' is '+pct(res.week)+', with no slots repeatedly below target.'));
     });
@@ -1186,7 +1191,7 @@ function viewSchedule(root){
   const people=SC.svs.concat(SC.leaders,SC.smes,SC.agents).filter(p=>p.sh[d]).sort((a,b)=>order(a)-order(b)||a.sh[d].s-b.sh[d].s||(a.band||0)-(b.band||0)||(a.id<b.id?-1:1));
   const cnt=lst=>lst.filter(p=>p.sh[d]).length;let nbIn=0;SC.agents.forEach(p=>{if(p.nb&&p.sh[d])nbIn++;});
   p1.append(h('div',{class:'stat'},
-    S.queues.map((q,qi)=>{const a=SC.qRes[qi].days[d].avg;return a==null?null:h('div',null,tr(q.name)+(q.type==='out'?LG('（達成率）',' (completion)'):''),h('b',{class:a<(q.type==='out'?0.95:q.sl/100)-0.005?'bad':null},pct(a)));}),
+    S.queues.map((q,qi)=>{const a=SC.qRes[qi].days[d].avg;return a==null?null:h('div',null,tr(q.name)+(DEFQ(q)?LG('（達成率）',' (completion)'):''),h('b',{class:a<(DEFQ(q)?0.95:q.sl/100)-0.005?'bad':null},pct(a)));}),
     h('div',null,'出勤',h('b',null,LG('エージェント'+cnt(SC.agents)+'（NEWBIE'+nbIn+'）・SME'+cnt(SC.smes)+'・LD'+cnt(SC.leaders)+'・SV'+cnt(SC.svs),'Agents '+cnt(SC.agents)+' (NEWBIE '+nbIn+') · SME '+cnt(SC.smes)+' · LD '+cnt(SC.leaders)+' · SV '+cnt(SC.svs))))));
   p1.append(h('div',{class:'legend'},
     h('span',null,h('span',{class:'lg',style:'background:var(--req)'}),'必要（一人前換算）'),h('span',null,h('span',{class:'lg',style:'background:var(--accent);height:3px'}),'配置（一人前換算）'),
@@ -1204,7 +1209,7 @@ function viewSchedule(root){
   svg.append(s('path',{d:path,class:'cov'}));
   svg.append(s('text',{x:x0-8,y:top+8,class:'ax ax-e'},one(ymax/1.12)),s('text',{x:x0-8,y:top+chartH,class:'ax ax-e'},'0'),s('text',{x:4,y:top+chartH/2,class:'ax'},'人数（合計）'));
   const rowLabel=(i,t)=>svg.append(s('text',{x:4,y:rowsTop+i*rH+14,class:'ax'},t));
-  S.queues.forEach((q,qi)=>{rowLabel(qi,tr(q.name)+(q.type==='out'?LG(' 達成率',' compl.'):' SL'));const tg=q.type==='out'?0.95:q.sl/100;
+  S.queues.forEach((q,qi)=>{rowLabel(qi,tr(q.name)+(DEFQ(q)?LG(' 達成率',' compl.'):' SL'));const tg=DEFQ(q)?0.95:q.sl/100;
     for(let k=0;k<nS;k++){const v=SC.qRes[qi].days[d].sl[k];const cx=x0+k*cw+cw/2;const t=s('text',{x:cx,y:rowsTop+qi*rH+14,class:'sv-n'+(v!=null&&v<tg-0.005?(v<tg-0.15?' bad':' mid'):'')},v==null?'—':String(Math.round(v*100)));t.append(s('title',null,LG(q.name+' '+slotLabel(k)+'〜 必要'+one(SC.T[qi][d][k])+'／配置'+one(SC.C[qi][d][k])+'（一人前換算）',tr(q.name)+' '+slotLabel(k)+'– required '+one(SC.T[qi][d][k])+' / staffed '+one(SC.C[qi][d][k])+' (proficient-equivalent)')));svg.append(t);}});
   rowLabel(nq,'NEWBIE÷SME');rowLabel(nq+1,'リーダー 配置/必要');rowLabel(nq+2,'SV 配置/必要');
   for(let k=0;k<nS;k++){
@@ -1356,7 +1361,7 @@ function aggregateData(rows,map,qmap,unit){
   return{out:out,bad:bad.n,hourly:hourly};
 }
 const MGUESS={n:/名前|氏名|name|担当/i,t:/勤続|在籍|tenure|経験/i,a:/aht|処理時間/i,f:/fcr|一次解決|解決率/i,c:/契約|雇用|形態|type|contract/i,sme:/sme|役割|ロール|role/i,sk:/スキル|skill|キュー|queue|チャネル/i,off:/希望休|休み|休日|off/i,wage:/時給|wage/i};
-function matchQueue(tok){tok=String(tok).trim();if(!tok)return null;let i=S.queues.findIndex(q=>q.name===tok);if(i<0)i=S.queues.findIndex(q=>tok.indexOf(q.name)>=0||q.name.indexOf(tok)>=0);if(i<0){const t=/チャット|chat/i.test(tok)?'chat':/発信|out|架電/i.test(tok)?'out':/電話|受電|voice|phone|in/i.test(tok)?'voice':null;if(t)i=S.queues.findIndex(q=>q.type===t);}return i>=0?S.queues[i].id:null;}
+function matchQueue(tok){tok=String(tok).trim();if(!tok)return null;let i=S.queues.findIndex(q=>q.name===tok);if(i<0)i=S.queues.findIndex(q=>tok.indexOf(q.name)>=0||q.name.indexOf(tok)>=0);if(i<0){const t=/チャット|chat/i.test(tok)?'chat':/メール|e-?mail|mail|チケット|ticket/i.test(tok)?'email':/発信|out|架電/i.test(tok)?'out':/電話|受電|voice|phone|in/i.test(tok)?'voice':null;if(t)i=S.queues.findIndex(q=>q.type===t);}return i>=0?S.queues[i].id:null;}
 function parseMemberRows(rows){
   if(!rows.length)return[];
   let head=rows[0],map={},start=1;
@@ -1432,7 +1437,7 @@ function viewData(root){
       const map=Object.assign({dt:-1,date:-1,time:-1,count:-1,aht:-1,queue:-1},imp.map);
       if(map.dt<0&&map.date<0){res.textContent='';res.append(h('p',{class:'errmsg'},'「日時」か「日付」の列を選んでください。'));return;}
       const qmap={};Object.keys(imp.qmap).forEach(k=>{qmap[k]=imp.qmap[k];});
-      const newIds={};Object.keys(qmap).forEach(k=>{const v=qmap[k];if(/^new:/.test(v)){const type=v.slice(4),key=k+'|'+type;if(!newIds[key]){let id='q'+(S.queues.length+1);while(qIndex(id)>=0)id+='x';if(S.queues.length>=5){qmap[k]='skip';return;}S.queues.push({id:id,name:(k==='*'?tr(QT[type]):k).slice(0,10),type:type,src:'model',daily:0,dow:[1,1,1,1,1,0,0],hw:HW({},1),aht:type==='chat'?540:type==='out'?150:330,sl:type==='out'?0:80,sec:type==='chat'?60:20,occ:type==='out'?90:85,min:type==='out'?0:1,conc:2,from:S.open,to:S.close,price:500,scale:1,data:null});newIds[key]=id;}qmap[k]=newIds[key];}});
+      const newIds={};Object.keys(qmap).forEach(k=>{const v=qmap[k];if(/^new:/.test(v)){const type=v.slice(4),key=k+'|'+type;if(!newIds[key]){let id='q'+(S.queues.length+1);while(qIndex(id)>=0)id+='x';if(S.queues.length>=5){qmap[k]='skip';return;}S.queues.push({id:id,name:(k==='*'?tr(QT[type]):k).slice(0,10),type:type,src:'model',daily:0,dow:[1,1,1,1,1,0,0],hw:HW({},1),aht:type==='chat'?540:type==='out'?150:type==='email'?300:330,sl:DEFQ({type:type})?0:80,sec:type==='chat'?60:20,occ:DEFQ({type:type})?90:85,min:DEFQ({type:type})?0:1,conc:2,from:S.open,to:S.close,price:500,scale:1,data:null});newIds[key]=id;}qmap[k]=newIds[key];}});
       const agg=aggregateData(imp.rows.slice(1),map,qmap,imp.unit||'sec');
       res.textContent='';
       if(agg.error){res.append(h('p',{class:'errmsg'},agg.error));return;}
@@ -1682,7 +1687,7 @@ function viewReport(root){
   const as=h('div',{class:'panel'},h('h3',null,LG('前提条件','Assumptions')));
   const rowsA=[[LG('営業時間','Opening hours'),S.open+':00–'+S.close+':00'],[LG('繁閑の時期','Season'),seasonLabel()+' (×'+(S.seasons[S.season]||1)+')'],[LG('シュリンケージ・欠勤率','Shrinkage / absence'),S.shrink+'% / '+S.absence+'%'],[LG('FTの勤務','FT shifts'),LG(S.ftHours+'時間 × 週'+S.ftDays+'日',S.ftHours+' h × '+S.ftDays+' days/week')],[LG('PTの勤務','PT shifts'),LG(S.ptHours+'時間 × 週'+S.ptDays+'日まで',S.ptHours+' h × up to '+S.ptDays+' days/week')],[LG('残業','Overtime'),S.otOn?LG('1日'+S.otDay+'時間・週'+S.otWeek+'時間まで',S.otDay+' h/day, '+S.otWeek+' h/week max'):LG('使わない','Off')],[LG('基準AHT・FCR','Standard AHT / FCR'),S.aht+LG('秒',' s')+' / '+S.fcr+'%'],['SME',LG('1人あたりNEWBIE 目標'+S.smeRatio+'・上限'+S.smeMax,'NEWBIEs per SME: target '+S.smeRatio+', max '+S.smeMax)],[LG('リーダー・SV','Leaders / SVs'),LG('リーダー1人に'+S.ldRatio+'人・SV1人に'+S.svRatio,'1 leader per '+S.ldRatio+', 1 SV per '+S.svRatio)]];
   as.append(h('table',{class:'data'},h('tbody',null,rowsA.map(r=>h('tr',null,h('td',null,r[0]),h('td',{style:'text-align:start;white-space:normal'},r[1]))))));
-  as.append(h('table',{class:'data',style:'margin-top:14px'},h('thead',null,h('tr',null,[LG('キュー','Queue'),LG('種類','Type'),LG('受付','Hours'),'AHT',LG('目標','Target'),LG('需要のもと','Demand basis')].map(x=>h('th',null,x)))),h('tbody',null,S.queues.map(q=>h('tr',null,h('td',null,q.name),h('td',null,QT[q.type]),h('td',null,q.from+':00–'+q.to+':00'),h('td',null,q.aht+LG('秒',' s')),h('td',null,q.type==='out'?LG('稼働率 ','Occupancy ')+q.occ+'%':q.sl+'% / '+q.sec+LG('秒',' s')),h('td',{style:'white-space:normal'},q.src==='data'&&q.data?LG('実績 ','Actuals ')+q.data.from+'〜'+q.data.to+(q.scale!==1?' ×'+q.scale:''):LG('平日 ','Weekday ')+q.daily.toLocaleString(LG('ja-JP','en-US'))+LG('件/日',' /day')))))));
+  as.append(h('table',{class:'data',style:'margin-top:14px'},h('thead',null,h('tr',null,[LG('キュー','Queue'),LG('種類','Type'),LG('受付','Hours'),'AHT',LG('目標','Target'),LG('需要のもと','Demand basis')].map(x=>h('th',null,x)))),h('tbody',null,S.queues.map(q=>h('tr',null,h('td',null,q.name),h('td',null,QT[q.type]),h('td',null,q.from+':00–'+q.to+':00'),h('td',null,q.aht+LG('秒',' s')),h('td',null,DEFQ(q)?LG('稼働率 ','Occupancy ')+q.occ+'%':q.sl+'% / '+q.sec+LG('秒',' s')),h('td',{style:'white-space:normal'},q.src==='data'&&q.data?LG('実績 ','Actuals ')+q.data.from+'〜'+q.data.to+(q.scale!==1?' ×'+q.scale:''):LG('平日 ','Weekday ')+q.daily.toLocaleString(LG('ja-JP','en-US'))+LG('件/日',' /day')))))));
   doc.append(as);
   const roster=grab(viewSchedule,[T('週間シフト表')]);
   roster.forEach(p=>{p.classList.add('pb');doc.append(p);});
@@ -1798,12 +1803,71 @@ if(tab==='data'||XV.indexOf(tab)>=0)renderView();
 let SUITE = null, SUITE_E = null, suiteTimer = null;
 function suiteSum() {
   let sl = null;
-  try { const ix = S.queues.map((q, i) => i).filter(i => S.queues[i].type !== 'out' && SC.qRes[i] && SC.qRes[i].week != null); const v = ix.reduce((a, i) => a + SC.qRes[i].vol, 0); if (v) sl = ix.reduce((a, i) => a + SC.qRes[i].week * SC.qRes[i].vol, 0) / v * 100; } catch (e) {}
+  try { const ix = S.queues.map((q, i) => i).filter(i => !DEFQ(S.queues[i]) && SC.qRes[i] && SC.qRes[i].week != null); const v = ix.reduce((a, i) => a + SC.qRes[i].vol, 0); if (v) sl = ix.reduce((a, i) => a + SC.qRes[i].week * SC.qRes[i].vol, 0) / v * 100; } catch (e) {}
   return {center: String(curWS().name || '').slice(0, 60), agentsPeak: Math.ceil((P && P.agentHeads || 0) - 1e-9), fte: P ? Math.round(P.agentHeads * 10) / 10 : null, have: ST ? ST.heads : null, sl: sl != null ? Math.round(sl * 10) / 10 : null, cost: FS ? Math.round(FS.cost) : null, demo: !!curWS().demo};
 }
 function suiteEmitSoon() {
   if (!SUITE_E || !SUITE) return; clearTimeout(suiteTimer);
   suiteTimer = setTimeout(() => { try { SUITE_E.emit({suite: 'cx-suite', tool: 'wfm', caseId: SUITE.caseId, data: suiteSum()}); } catch (e) {} }, 1200);
+}
+function suiteCaseOf() { try { return SUITE; } catch (e) { return null; } }
+/* first link to an outbound (tsob) or email (temu) suite case: queues, hours and demand from the suite's plan; all are starting guides */
+function suiteHours(inp) { const m = /^(\d{1,2}):\d{2}\s*[-–〜~]\s*(\d{1,2}):\d{2}$/.exec(String(inp.case?.hours || '').trim()); return m && +m[1] < +m[2] && +m[2] <= 24 ? [+m[1], +m[2]] : null; }
+function suiteObPlan(inp) {
+  const o = inp && inp.obm; if (!o) return null;
+  const pos = x => (typeof x === 'number' && isFinite(x) && x > 0) ? x : null, days = pos(inp.vol?.days) || 21;
+  const rpc = pos(o.rpc), conv = pos(o.conv), dph = pos(o.dph) || 25, appt = pos(o.apptMonth);
+  let dials = pos(o.dialsMonth); if (!dials && appt && rpc && conv) dials = appt / (rpc / 100 * conv / 100);
+  if (!dials) return null;
+  const hrs = dials / dph, hw = suiteHours(inp), win = hw ? hw[1] - hw[0] : 8;
+  return {days, rpc, conv, dph, appt: appt || (rpc && conv ? dials * rpc / 100 * conv / 100 : null), dials, hrs, daily: dials / days, seats: hrs / days / win, win, show: pos(o.show)};
+}
+function suiteSeed(inp) {
+  const ind = inp.case?.industry, st = clone(DEFAULTS), hw = suiteHours(inp); if (hw) { st.open = hw[0]; st.close = hw[1]; }
+  const op = st.open, cl = st.close, wave = o => { const a = HW({}, 0); for (let h = op; h < cl; h++) a[h] = o[h] != null ? o[h] : 1; return a; };
+  if (ind === 'tsob') {
+    const pl = suiteObPlan(inp), daily = pl ? Math.round(pl.daily) : 1500, aht = Math.round(3600 * 0.9 / (pl ? pl.dph : 25)), appt = pl && pl.appt ? pl.appt : daily * 21 * 0.024;
+    st.queues = [
+      {id: 'q1', name: '発信（アポ獲得）', type: 'out', src: 'model', daily: daily, dow: [1, 1, 1, 1, 1, 0.8, 0], hw: wave({12: 0.6, 13: 0.8, 17: 1.15, 18: 1.3, 19: 1.3}), aht: aht, sl: 0, sec: 0, occ: 90, min: 0, conc: 1, from: op, to: cl, price: 250, scale: 1, data: null},
+      {id: 'q2', name: '確認連絡（来場前）', type: 'out', src: 'model', daily: Math.max(5, Math.round(appt * 2 / 21)), dow: [1, 1, 1, 1, 1, 0.8, 0], hw: wave({}), aht: 180, sl: 0, sec: 0, occ: 90, min: 0, conc: 1, from: op, to: cl, price: 250, scale: 1, data: null},
+      {id: 'q3', name: '受電（折り返し）', type: 'voice', src: 'model', daily: Math.max(10, Math.round(daily * 0.02)), dow: [1, 1, 1, 1, 1, 0.8, 0], hw: wave({}), aht: 300, sl: 80, sec: 20, occ: 85, min: 1, conc: 1, from: op, to: cl, price: 600, scale: 1, data: null}];
+    st.shrink = 15; return st;
+  }
+  if (ind === 'temu') {
+    const pos = x => (typeof x === 'number' && isFinite(x) && x > 0) ? x : null, month = pos(inp.vol?.month), days = pos(inp.vol?.days) || 21;
+    const am = pos(inp.kpi?.cur?.aht) || pos(inp.kpi?.tgt?.aht), aht = am ? Math.round(am * 60) : 360, tot = month ? month / days : 1500;
+    st.queues = [
+      {id: 'q1', name: '電話', type: 'voice', src: 'model', daily: Math.round(tot * 0.55), dow: [1.2, 1.05, 1, 1, 1.05, 0.8, 0.7], hw: wave({[op]: 0.9, [op + 1]: 1.3, [op + 2]: 1.2, [cl - 1]: 0.8}), aht: aht, sl: 80, sec: 20, occ: 85, min: 2, conc: 1, from: op, to: cl, price: 600, scale: 1, data: null},
+      {id: 'q2', name: 'メール', type: 'email', src: 'model', daily: Math.round(tot * 0.45), dow: [1.3, 1.05, 1, 1, 1, 0.7, 0.7], hw: wave({}), aht: 300, sl: 0, sec: 0, occ: 90, min: 0, conc: 1, from: op, to: cl, price: 400, scale: 1, data: null}];
+    return st;
+  }
+  return null;
+}
+/* the suite's outbound plan, shown on the staffing tab */
+function suitePlanPanel() {
+  const sc = suiteCaseOf(); if (!sc || !sc.case) return null;
+  if (sc.case.email && !sc.case.ob) {
+    const em = S.queues.filter(q => q.type === 'email');
+    return h('div', {class: 'panel'}, h('h3', null, LG('メールの人数の出し方', 'How email staffing works')),
+      h('p', {class: 'cap'}, LG('この案件は電話とメールの業種です。メールは期限内に返信すればよいので、Erlang Cではなく「件数×処理時間÷目標稼働率」で人数を出します。電話の少ない時間にメールを寄せると、同じ人数で電話のサービスレベルを守りやすくなります。電話とメールの件数の割合（初期値55:45）は目安なので、実績に合わせて直してください。', 'This case has phone and email. Email only has to be answered within a deadline, so its staffing is items × handling time ÷ target occupancy, not Erlang C. Moving email work into quieter phone hours helps protect the phone service level. The phone/email split (55:45 to start) is a guide: adjust it to actuals.')),
+      em.length ? null : h('p', {class: 'cap'}, LG('メールのキューがありません。下の「キュー」で種類を「メール（期限内に返信）」にして追加してください。', 'There is no email queue. Add one below and set its type to "Email (reply within deadline)".')));
+  }
+  if (!sc.case.ob) return null;
+  const pl = suiteObPlan(sc); const p = h('div', {class: 'panel'}, h('h3', null, LG('スイートのアウトバウンド計画', 'Outbound plan from the suite')));
+  if (!pl) { p.append(h('p', {class: 'cap'}, LG('スイートで月間の架電数（またはアポの目標と本人接続率・アポ率）を入れると、ここに必要な架電時間と人数が出ます。', 'Enter monthly dials (or the appointment target with right-party and appointment rates) in the suite to see the required dialing hours and staff here.'))); return p; }
+  const f = (x, d) => x == null ? '—' : Number(x).toLocaleString(LG('ja-JP', 'en-US'), {maximumFractionDigits: d || 0});
+  const q = S.queues.find(x => x.type === 'out'), aht = Math.round(3600 * (q ? q.occ : 90) / 100 / pl.dph), same = q && Math.abs(q.daily - Math.round(pl.daily)) <= 1 && Math.abs(q.aht - aht) <= 1;
+  p.append(h('p', {class: 'cap'}, LG('アポの目標から、必要な架電数・架電時間・同時に架電する人数を逆算します（スイートの数字が実績でなければ目安です）。下の必要人数は、休憩などのシュリンケージ・欠勤・新人の効率・時間帯の波も含むので、これより多くなります。', 'Works back from the appointment target to dials, dialing hours and agents dialing at once (starting guides unless the suite has actuals). The staffing below also includes shrinkage, absence, new-hire proficiency and the hourly wave, so it is higher.')),
+    h('table', {class: 'data', style: 'margin-top:8px'}, h('tbody', null,
+      [[LG('月間のアポ', 'Appointments / month'), f(pl.appt) + LG('件', '')],
+       [LG('本人接続率 × アポ率', 'Right-party × appointment rate'), (pl.rpc ? f(pl.rpc, 1) + '%' : '—') + ' × ' + (pl.conv ? f(pl.conv, 1) + '%' : '—')],
+       [LG('必要な架電（月）', 'Dials needed / month'), f(pl.dials) + LG('件（1日 ', ' (') + f(pl.daily) + LG('件・稼働 ', '/day, ') + pl.days + LG('日）', ' days)')],
+       [LG('1時間あたりの架電', 'Dials per agent-hour'), f(pl.dph, 1) + LG('件 → 1件あたり約', ' → about ') + aht + LG('秒（稼働率込み）', ' s per dial (incl. occupancy)')],
+       [LG('必要な架電時間（月）', 'Dialing hours / month'), f(pl.hrs) + LG('時間', ' h')],
+       [LG('平均で同時に架電している人数', 'Average agents dialing at once'), f(pl.seats, 1) + LG('人（' + pl.win + '時間の枠で）', ' (over a ' + pl.win + '-hour window)')]].map(r => h('tr', null, h('td', null, r[0]), h('td', null, h('b', null, r[1])))))),
+    q ? h('div', {class: 'row', style: 'margin-top:10px'}, h('button', {type: 'button', class: 'btn small' + (same ? '' : ' primary'), disabled: same ? true : null, onclick: () => { q.daily = Math.round(pl.daily); q.aht = aht; recalc(); save(); renderView(); }},
+      same ? LG('発信キューに反映済み', 'Applied to the outbound queue') : LG('この計画を発信キュー「' + q.name + '」に反映する', 'Apply this plan to the outbound queue "' + tr(q.name) + '"'))) : null);
+  return p;
 }
 function suiteLink(inp) {
   try {
@@ -1811,9 +1875,12 @@ function suiteLink(inp) {
     SUITE = inp; const nm = String(inp.case?.name || 'Suite case').slice(0, 60);
     let w = WS.list.find(x => x.suiteCase === inp.caseId);
     if (!w) {
-      save(); w = wsNew(nm, inp.case?.demo ? demoState() : clone(DEFAULTS)); if (!inp.case?.demo) w.s.members = sampleMembers(); else w.demo = true;
+      const seed = inp.case?.demo ? null : suiteSeed(inp);
+      save(); w = wsNew(nm, inp.case?.demo ? demoState() : (seed || clone(DEFAULTS))); if (!inp.case?.demo) w.s.members = sampleMembers(); else w.demo = true;
+      if (seed) { const ids = w.s.queues.map(q => q.id); w.s.members.forEach(m => { m.sk = (m.sk || []).filter(x => ids.indexOf(x) >= 0); if (!m.sk.length) m.sk = [ids[0]]; }); w.indSeed = inp.case.industry; }
       w.client = nm; w.author = 'Alex CX Advisory'; w.suiteCase = inp.caseId; WS.list.push(w); wsPersist(); wsSwitch(w.id);
     } else if (WS.cur !== w.id) wsSwitch(w.id);
+    if (tab === 'need' && R) renderView();
     suiteEmitSoon();
   } catch (e) {}
 }

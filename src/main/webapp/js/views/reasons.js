@@ -52,7 +52,7 @@ function autoRes() {
   const k = (l, v, s) => `<div class="kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s">${s || ''}</div></div>`;
   return `<div class="kpis">
     ${k(L('必要人数（FTE）', 'Required FTE'), `${fx(a.fteB, 1)} → ${fx(a.fteA, 1)}`, `<span class="up">−${fx(a.fteB - a.fteA, 1)}${L('人', '')}</span>`)}
-    ${k(L('月間の対応件数', 'Monthly handled'), `${fx(a.vb)} → ${fx(a.va)}`, `−${pc(a.vb ? (1 - a.va / a.vb) * 100 : NaN)}`)}
+    ${k(isOb() ? L('人が対応する月間の架電', 'Monthly dials handled by agents') : L('月間の対応件数', 'Monthly handled'), `${fx(a.vb)} → ${fx(a.va)}`, `−${pc(a.vb ? (1 - a.va / a.vb) * 100 : NaN)}`)}
     ${k(L('平均AHT', 'Avg AHT'), `${fx(a.ahtB, 1)} → ${fx(a.ahtA, 1)}`, L('分', 'min'))}
     ${isFinite(a.ag) ? k(L('今のオペレーターとの差', 'Gap vs current agents'), `${a.gapB > 0 ? '−' : '+'}${fx(Math.abs(a.gapB), 1)} → ${a.gapA > 0 ? '−' : '+'}${fx(Math.abs(a.gapA), 1)}`, L('現在 ', 'now ') + fx(a.ag, 1) + L('人（−は不足）', ' (− = short)')) : ''}
     ${k(L('年間の効果（運用費控除後）', 'Annual net benefit'), man(a.save), L('必要人数の減少分の人件費 ', 'Avoided labor ') + man(a.gross * 12) + L(' − 運用費 ', ' − run cost ') + man(a.mon * 12))}
@@ -64,23 +64,60 @@ function autoRes() {
   ${Math.abs(a.shareSum - 100) > .5 ? `<p class="note" style="color:var(--warn)">${L('構成比の合計が', 'Shares add up to ')}${fx(a.shareSum, 1)}%${L('です。100%にそろえてください。', '. Make them total 100%.')}</p>` : ''}
   <div class="g2" style="margin-top:14px"><div><h4>${L('用件別の必要人数（前→後）', 'FTE by reason (before → after)')}</h4>${bars(a.rows.flatMap(x => [{l: x.r.n, v: x.hb, cls: 'b', txt: fx(x.hb / (a.hb / (a.fteB || 1)), 1)}, {l: '', v: x.ha, txt: fx(x.ha / (a.hb / (a.fteB || 1)), 1)}]), Math.max(...a.rows.map(x => x.hb)))}
     <div class="legend" style="margin-top:6px"><span><i style="background:#3a4658"></i>${L('現状', 'Now')}</span><span><i style="background:var(--acc)"></i>${L('打ち手の後', 'After')}</span></div></div>
-    <div><h4>${L('なくすべき問い合わせ', 'Failure demand')}</h4><div class="kpi"><div class="v num">${pc(a.fdShare, 0)}</div><div class="s">${L('状況確認・再連絡・自社起因の問い合わせの構成比。ここは自動化の前に「発生させない」ことを考える。', 'Status checks, repeats and self-inflicted contacts: prevent before automating.')}</div></div>
+    <div><h4>${isOb() ? L('ムダな架電', 'Wasted dials') : L('なくすべき問い合わせ', 'Failure demand')}</h4><div class="kpi"><div class="v num">${pc(a.fdShare, 0)}</div><div class="s">${lbl('fdNote', '状況確認・再連絡・自社起因の問い合わせの構成比。ここは自動化の前に「発生させない」ことを考える。', 'Status checks, repeats and self-inflicted contacts: prevent before automating.')}</div></div>
     ${TPL[C.industry]?.note ? `<p class="note" style="margin-top:10px">⚠ ${esc(TPL[C.industry].note)}</p>` : ''}</div></div>`;
+}
+/* ---------- outbound: from dials to appointments, shows and contracts, by list (starting guides) ---------- */
+function obCalc(c = C) {
+  const o = c.ob || {}, V = nz(c.vol.month), ls = (o.lists || []).filter(l => nz(l.sh) > 0), shs = sum(ls.map(l => nz(l.sh))) || 1;
+  const close = num(o.close) || num(c.kpi.cur.close) || num(c.kpi.tgt.close) || 15;
+  const rows = ls.map(l => { const d = V * nz(l.sh) / shs, r = d * nz(l.rpc) / 100, ap = r * nz(l.conv) / 100, sw = ap * Math.min(100, nz(l.show)) / 100; return {l, d, r, a: ap, sw, k: sw * close / 100}; });
+  const T = k => sum(rows.map(x => x[k])), dials = T('d'), rpc = T('r'), appt = T('a'), shows = T('sw'), deals = T('k');
+  const fte = isFinite(num(c.vol.agents)) ? num(c.vol.agents) : autoCalc(c).fteB, labor = (isFinite(fte) ? fte : 0) * nz(c.vol.fte), stay = shows * nz(o.stay), other = nz(o.other), cost = labor + stay + other, rev = deals * nz(o.deal);
+  return {rows, dials, rpc, appt, shows, deals, close, fte, labor, stay, other, cost, rev, cpa: appt ? (labor + other) / appt : NaN, cps: shows ? cost / shows : NaN, cpd: deals ? cost / deals : NaN, roi: cost ? (rev - cost) / cost * 100 : NaN,
+    rpcR: dials ? rpc / dials * 100 : NaN, convR: rpc ? appt / rpc * 100 : NaN, showR: appt ? shows / appt * 100 : NaN};
+}
+function obSens(c = C) {
+  const b = obCalc(c), t = f => { const cc = clone(c); f(cc); return obCalc(cc).rev - b.rev; };
+  /* +1 point each: a low rate has more room, so the bars show where the lever is */
+  return [[L('本人接続率を1ポイント上げる', 'Right-party contact +1 pt'), t(cc => cc.ob.lists.forEach(l => l.rpc = nz(l.rpc) + 1))],
+    [L('アポ獲得率を1ポイント上げる', 'Appointment rate +1 pt'), t(cc => cc.ob.lists.forEach(l => l.conv = nz(l.conv) + 1))],
+    [L('来場率を1ポイント上げる', 'Show rate +1 pt'), t(cc => cc.ob.lists.forEach(l => l.show = Math.min(100, nz(l.show) + 1)))],
+    [L('成約率を1ポイント上げる', 'Close rate +1 pt'), t(cc => { cc.ob.close = b.close + 1; })]];
+}
+function obRes() {
+  const r = obCalc(), y = v => isFinite(v) ? man(v) : '–', k = (l, v, s) => `<div class="kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s">${s || ''}</div></div>`;
+  const sens = obSens().sort((a, b) => b[1] - a[1]);
+  return `<div class="kpis">${k(L('月のアポ', 'Appointments / mo'), fx(r.appt, 0), L('本人接続 ', 'RPC ') + fx(r.rpc, 0) + L('件 · アポ率 ', ' · rate ') + pc(r.convR, 1))}${k(L('月の来場', 'Shows / mo'), fx(r.shows, 0), L('来場率 ', 'show rate ') + pc(r.showR, 0))}${k(L('月の成約', 'Contracts / mo'), fx(r.deals, r.deals >= 10 ? 0 : 1), L('成約率 ', 'close ') + pc(r.close, 0))}
+    ${k(L('月の売上（試算）', 'Revenue / mo (est.)'), y(r.rev), L('費用 ', 'cost ') + y(r.cost))}${k(L('1アポあたりの費用', 'Cost per appointment'), isFinite(r.cpa) ? fx(Math.round(r.cpa)) + L('円', ' JPY') : '–', L('人件費＋その他 ÷ アポ', '(labor + other) ÷ appts'))}${k(L('1来場あたりの費用', 'Cost per show'), isFinite(r.cps) ? fx(Math.round(r.cps)) + L('円', ' JPY') : '–', L('宿泊体験の費用込み', 'incl. stay cost'))}${k(L('費用に対する売上', 'Revenue vs cost'), pc(r.roi, 0), L('（売上−費用）÷費用', '(rev − cost) ÷ cost'))}</div>
+    <h4 style="margin-top:14px">${L('どこを上げると売上が一番増えるか（それぞれ1ポイント上げた場合の月の売上の増分）', 'Where one more point adds the most monthly revenue')}</h4>${bars(sens.map(([l, v]) => ({l, v: Math.max(0, v), txt: '+' + y(v)})))}
+    <p class="note">${L('アポの数より、来場と成約で売上が決まります。来場率は、アポの質（本人の関心・日程・同伴者の確認）と、来場までの確認連絡で上がります。人件費は「今のオペレーター」（空欄なら必要人数）×1人の月額人件費。', 'Revenue depends more on shows and contracts than on appointment count. Show rate rises with appointment quality (interest, dates, companion confirmed) and reminder calls. Labor = current agents (or required FTE) × cost per FTE.')}</p>`;
+}
+function obCard() {
+  const o = C.ob || {};
+  return `<h3>${L('アポから成約までの試算（リスト別）', 'From dials to contracts, by list')}</h3>
+    <p class="note">${L('リストの種類で、つながりやすさとアポ率が大きく違います。初期値は目安です。架電の割合・本人接続率・アポ率・来場率を、クライアントの実績に置き換えてください。', 'Contact and appointment rates differ a lot by list. Defaults are guides; replace share of dials, RPC, appointment and show rates with the client’s actuals.')}</p>
+    <div class="scroll"><table style="min-width:640px"><thead><tr><th>${L('リスト', 'List')}</th><th>${L('架電の割合%', 'Share of dials %')}</th><th>${L('本人接続率%', 'RPC %')}</th><th>${L('アポ率%（本人接続あたり）', 'Appt % (per RPC)')}</th><th>${L('来場率%', 'Show %')}</th></tr></thead>
+    <tbody>${(o.lists || []).map((l, i) => `<tr><td>${cin(`ob.lists.${i}.n`, {lab: 'list'})}</td><td>${cin(`ob.lists.${i}.sh`, {t: 'num', w: '64px'})}</td><td>${cin(`ob.lists.${i}.rpc`, {t: 'num', w: '64px'})}</td><td>${cin(`ob.lists.${i}.conv`, {t: 'num', w: '64px'})}</td><td>${cin(`ob.lists.${i}.show`, {t: 'num', w: '64px'})}</td></tr>`).join('')}</tbody></table></div>
+    <div class="fg" style="margin-top:10px">${fld('ob.close', L('成約率（来場者あたり）', 'Close rate (per show)'), {t: 'num', unit: '%'})}${fld('ob.deal', L('平均の成約額', 'Average contract value'), {t: 'num', unit: L('円', 'JPY')})}${fld('ob.stay', L('宿泊体験の費用（1組）', 'Stay cost per show'), {t: 'num', unit: L('円', 'JPY')})}${fld('ob.other', L('その他の月額費用（リスト・ダイヤラーなど）', 'Other monthly cost (lists, dialer)'), {t: 'num', unit: L('円', 'JPY')})}</div>
+    <div id="obRes" style="margin-top:12px">${obRes()}</div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="obKpi">${L('試算の率をKPIの現在値に入れる（空欄だけ）', 'Fill empty current KPIs from this estimate')}</button></div>`;
 }
 reg({
   id: 'automation', ja: '呼量削減・AI自動化', en: 'Deflection & AI ROI',
   view() {
     const scn = [L('保守', 'Conservative'), L('標準', 'Base'), L('積極', 'Aggressive')], a = autoCalc();
-    const lopts = Object.entries(LEVERS).map(([k, v]) => [k, L(v.ja, v.en)]);
-    return `<div class="hdr"><h2>${L('呼量削減・AI自動化のROI', 'Contact reduction & AI automation ROI')}</h2><span class="sp"></span>${fld('reasons.scn', L('シナリオ', 'Scenario'), {t: 'sel', opts: scn.map((s, i) => [i, s])})}</div>${discl('calc')}
-    <p class="lead">${L('問い合わせ理由ごとに打ち手を選ぶと、減る件数と短くなるAHTから必要人数と投資対効果を出します。効果の幅はヒアリングシートC-3の目安（保守・標準・積極）。上書きもできます。', 'Pick a lever per contact reason to see volume and AHT impact, staffing and ROI. Effect ranges follow your playbook (C-3); override any cell.')}</p>
-    <div class="card"><div class="fg">${fld('vol.month', L('月間呼量', 'Monthly volume'), {t: 'num', unit: L('件', '')})}${fld('vol.agents', L('今のオペレーター（FTE）', 'Current agents (FTE)'), {t: 'num', unit: L('人', '')})}${fld('vol.shrink', L('シュリンケージ', 'Shrinkage'), {t: 'num', unit: '%'})}${fld('vol.occT', L('目標稼働率', 'Target occupancy'), {t: 'num', unit: '%'})}${fld('vol.hpf', L('1人の月間勤務', 'Paid hrs / FTE'), {t: 'num', unit: L('時間', 'h')})}${fld('vol.fte', L('1人の月額人件費', 'Cost / FTE / month'), {t: 'num', unit: L('円', 'JPY')})}</div></div>
-    <div class="card scroll"><table><thead><tr><th style="min-width:200px">${L('問い合わせ理由', 'Reason')}</th><th>${L('構成比%', 'Share %')}</th><th>${L('AHT分', 'AHT min')}</th><th title="${L('なくすべき問い合わせ', 'Failure demand')}">${L('なくすべき', 'Failure')}</th><th style="min-width:190px">${L('打ち手', 'Lever')}</th><th>${L('削減%', 'Deflect %')}</th><th>${L('AHT短縮%', 'AHT cut %')}</th><th class="r">${L('月件数', 'Vol/mo')}</th><th class="r">${L('後', 'After')}</th><th></th></tr></thead>
+    const ob = isOb(), lopts = Object.entries(LEVERS).filter(([k, v]) => ob ? (v.ob || ['none', 'assist', 'callback'].includes(k)) : !v.ob).map(([k, v]) => [k, L(v.ja, v.en)]);
+    return `<div class="hdr"><h2>${lbl('title', '呼量削減・AI自動化のROI', 'Contact reduction & AI automation ROI')}</h2><span class="sp"></span>${fld('reasons.scn', L('シナリオ', 'Scenario'), {t: 'sel', opts: scn.map((s, i) => [i, s])})}</div>${discl('calc')}
+    <p class="lead">${isOb() ? L('架電の結果ごとに打ち手を選ぶと、アポにつながらない架電（不在・不通など）に使う時間がどれだけ減るかから、必要人数と投資対効果を出します。下の「アポから成約までの試算」では、リスト別の歩留まりから売上と1アポあたりの費用を出します。数字は目安なので、クライアントの実績に置き換えてください。', 'Pick a lever per call outcome to see how much agent time on dials that cannot become appointments (no answer, invalid numbers) goes away, and the staffing and ROI that follow. Below, the funnel by list turns dials into appointments, shows, contracts and revenue. Numbers are starting guides; replace them with the client’s actuals.') : L('問い合わせ理由ごとに打ち手を選ぶと、減る件数と短くなるAHTから必要人数と投資対効果を出します。効果の幅はヒアリングシートC-3の目安（保守・標準・積極）。上書きもできます。', 'Pick a lever per contact reason to see volume and AHT impact, staffing and ROI. Effect ranges follow your playbook (C-3); override any cell.')}</p>
+    <div class="card"><div class="fg">${fld('vol.month', lbl('vol', '月間呼量', 'Monthly volume'), {t: 'num', unit: L('件', '')})}${fld('vol.agents', L('今のオペレーター（FTE）', 'Current agents (FTE)'), {t: 'num', unit: L('人', '')})}${fld('vol.shrink', L('シュリンケージ', 'Shrinkage'), {t: 'num', unit: '%'})}${fld('vol.occT', L('目標稼働率', 'Target occupancy'), {t: 'num', unit: '%'})}${fld('vol.hpf', L('1人の月間勤務', 'Paid hrs / FTE'), {t: 'num', unit: L('時間', 'h')})}${fld('vol.fte', L('1人の月額人件費', 'Cost / FTE / month'), {t: 'num', unit: L('円', 'JPY')})}</div></div>
+    <div class="card scroll"><table><thead><tr><th style="min-width:200px">${lbl('reason', '問い合わせ理由', 'Reason')}</th><th>${L('構成比%', 'Share %')}</th><th>${L('AHT分', 'AHT min')}</th><th title="${L('なくすべき問い合わせ', 'Failure demand')}">${lbl('fd', 'なくすべき', 'Failure')}</th><th style="min-width:190px">${L('打ち手', 'Lever')}</th><th>${L('削減%', 'Deflect %')}</th><th>${L('AHT短縮%', 'AHT cut %')}</th><th class="r">${L('月件数', 'Vol/mo')}</th><th class="r">${L('後', 'After')}</th><th></th></tr></thead>
     <tbody>${C.reasons.rows.map((r, i) => { const x = a.rows[i]; return `<tr><td>${cin(`reasons.rows.${i}.n`, {lab: 'reason'})}</td><td>${cin(`reasons.rows.${i}.sh`, {t: 'num', w: '64px'})}</td><td>${cin(`reasons.rows.${i}.aht`, {t: 'num', w: '64px'})}</td><td style="text-align:center">${cin(`reasons.rows.${i}.fd`, {t: 'chk', lab: 'failure demand'})}</td><td>${cin(`reasons.rows.${i}.lv`, {t: 'sel', opts: lopts})}</td>
       <td><input type="text" inputmode="decimal" data-k="reasons.rows.${i}.dfl" data-t="num" value="${esc(r.dfl ?? '')}" placeholder="${x.dfl}" style="width:60px"></td><td><input type="text" inputmode="decimal" data-k="reasons.rows.${i}.cut" data-t="num" value="${esc(r.cut ?? '')}" placeholder="${x.cut}" style="width:60px"></td>
       <td class="r num" id="ar_vb_${i}">${fx(x.vb)}</td><td class="r num" id="ar_va_${i}">${fx(x.va)}</td><td><button class="btn sm ghost" data-del="${i}" aria-label="delete">×</button></td></tr>`; }).join('')}</tbody></table>
     <div class="row" style="margin-top:10px"><button class="btn sm" id="arAdd">＋ ${L('行を追加', 'Add row')}</button><button class="btn sm ghost" id="arTpl">${L('業種テンプレートに戻す', 'Reset to template')}</button><span class="note">${L('空欄の削減%・AHT短縮%はシナリオの目安（薄い数字）を使います。', 'Blank cells use the scenario default shown in grey.')}</span></div></div>
     <div class="card" id="arRes">${autoRes()}</div>
+    ${ob ? `<div class="card" id="obCard">${obCard()}</div>` : ''}
     <div class="card" id="arWhy">${roiWhy(a)}</div>
     <div class="card"><h3>${L('打ち手の費用', 'Lever costs')}</h3><p class="note">${L('「経験値」はAlexの実績（EC・SaaS）、「相場」は公開情報から出した値、「仮」は目安です。見積もりが出たら置き換えてください。この案件だけの値は欄に直接入れます。', '“Experience” = Alex’s own track record (EC, SaaS); “placeholder” = rough guide. Replace with quotes; values typed here apply to this case only.')}</p>
       <div class="scroll"><table><thead><tr><th>${L('打ち手', 'Lever')}</th><th>${L('初期費用（円）', 'Initial (JPY)')}</th><th>${L('月額（円）', 'Monthly (JPY)')}</th></tr></thead><tbody>${a.used.map(k => { const lc = levCost(k); const srcTag = srcPill(leverOf(k, C).src); return `<tr><td>${esc(L(LEVERS[k].ja, LEVERS[k].en))}${srcTag}</td><td><input type="text" inputmode="decimal" data-k="reasons.inv.${k}.init" data-t="num" value="${esc(C.reasons.inv?.[k]?.init ?? '')}" placeholder="${lc.init}"></td><td><input type="text" inputmode="decimal" data-k="reasons.inv.${k}.mon" data-t="num" value="${esc(C.reasons.inv?.[k]?.mon ?? '')}" placeholder="${lc.mon}"></td></tr>`; }).join('') || `<tr><td colspan="3" class="note">${L('打ち手を選ぶと表示されます', 'Choose levers above')}</td></tr>`}</tbody></table></div></div>
@@ -92,12 +129,13 @@ reg({
     document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { C.reasons.rows.splice(+b.dataset.del, 1); touch(); render(); });
     $('arAdd').onclick = () => { C.reasons.rows.push({n: L('新しい理由', 'New reason'), sh: 0, aht: 8, fd: false, lv: 'none', dfl: null, cut: null}); touch(); render(); };
     $('arTpl').onclick = () => dlg(L('テンプレートに戻しますか', 'Reset to template?'), `<p>${L('問い合わせ理由の表を業種テンプレートの初期値に置き換えます。', 'Replaces the table with the template defaults.')}</p>`, [{t: L('キャンセル', 'Cancel'), cls: 'ghost'}, {t: L('戻す', 'Reset'), cls: 'pri', fn: () => { C.reasons.rows = blankCase(C.industry).reasons.rows; touch(); render(); }}]);
-    $('arAI').onclick = () => aiInline('arAIBox', '呼量削減・自動化の試算をもとに、導入ロードマップ（0〜3か月／3〜6か月／6〜12か月）を書いてください。各段階で、対象の用件、打ち手、期待効果（件数・AHT・人数）、前提条件、リスクと対策。最後に、人員の減らし方（自然減のペース）と、経営に説明する一文。業種固有の注意点も入れてください。');
+    if ($('obKpi')) $('obKpi').onclick = () => { const r = obCalc(), set = (k, v) => { if (!isFinite(num(C.kpi.cur[k])) && isFinite(v)) C.kpi.cur[k] = Math.round(v * 10) / 10; }; set('rpc', r.rpcR); set('conv', r.convR); set('show', r.showR); set('close', r.close); set('cpa', Math.round(r.cpa)); touch(); toast(L('空欄のKPIに入れました', 'Filled empty KPIs')); };
+    $('arAI').onclick = () => isOb() ? aiInline('arAIBox', '架電の結果・打ち手の試算と、アポから成約までの試算（リスト別）をもとに、改善ロードマップ（0〜3か月／3〜6か月／6〜12か月）を書いてください。各段階で、対象（リスト・架電の結果・担当者）、打ち手、期待効果（ムダな架電時間・アポ数・来場率・売上・1アポあたりの費用）、前提条件、リスクと対策。特定商取引法（氏名・勧誘目的の明示、再勧誘の禁止など）と個人情報保護法に反する打ち手は出さないこと。最後に、経営に説明する一文。') : aiInline('arAIBox', '呼量削減・自動化の試算をもとに、導入ロードマップ（0〜3か月／3〜6か月／6〜12か月）を書いてください。各段階で、対象の用件、打ち手、期待効果（件数・AHT・人数）、前提条件、リスクと対策。最後に、人員の減らし方（自然減のペース）と、経営に説明する一文。業種固有の注意点も入れてください。');
   },
   upd(p) {
     if (/\.lv$/.test(p)) return;
     const a = autoCalc(); a.rows.forEach((x, i) => { if ($('ar_vb_' + i)) { $('ar_vb_' + i).textContent = fx(x.vb); $('ar_va_' + i).textContent = fx(x.va); } });
-    $('arRes').innerHTML = autoRes(); if ($('arWhy')) $('arWhy').innerHTML = roiWhy(a);
+    $('arRes').innerHTML = autoRes(); if ($('arWhy')) $('arWhy').innerHTML = roiWhy(a); if ($('obRes')) $('obRes').innerHTML = obRes();
   },
   ai: () => [{ja: '自動化ロードマップ', en: 'Automation roadmap', p: '呼量削減・自動化の試算から、0〜3か月／3〜6か月／6〜12か月のロードマップと、経営向けの説明を書いてください。'},
     {ja: '「なくすべき問い合わせ」の削り方', en: 'How to remove failure demand', p: '「なくすべき問い合わせ」に印の付いた用件について、自動化の前に発生そのものを減らす方法（案内文、通知、手続きの見直し、他部署への依頼）を具体的に挙げてください。'}]

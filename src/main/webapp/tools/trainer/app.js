@@ -8,7 +8,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + '-' + Strin
 const KEY = 'agent-train.v1';
 const GRID0 = [{n: 'ネスティング1週目', hrs: 4, cnt: 50, gap: 10}, {n: 'ネスティング2週目', hrs: 4, cnt: 50, gap: 7}, {n: '修了判定', hrs: 6, cnt: 75, gap: 7}, {n: '延長', hrs: 6, cnt: 75, gap: 7}];
 let S, VIEW = 'home', SUITE = null, EMB = null;
-const ALLQ = CH.flatMap(c => c.quiz.map((q, i) => ({...q, ch: c.id, k: c.id + i})));
+let SET = SET_INS, ALLQ = CH.flatMap(c => c.quiz.map((q, i) => ({...q, ch: c.id, k: c.id + i})));
 /* deterministic option order so the right answer is not always first */
 const hsh = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const order = (k, n) => { const a = [...Array(n).keys()]; let h = hsh(k); for (let i = n - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -27,6 +27,14 @@ async function use(n) { try { return (await window.claude?.use?.(n)) || null; } 
 async function saveFile(name, data, mime) { const blob = new Blob([data], {type: mime}); const dl = await use('downloads'); if (dl) { try { await dl.save({filename: name, data: blob}); return true; } catch (e) { return false; } } try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); return true; } catch (e) { return false; } }
 
 /* ---------- metrics ---------- */
+/* switch the content set (chapters, role-plays, rubric, guide) by industry */
+function useSet(k) {
+  const s = SETS[k] || SETS.ins; if (SET === s) return false;
+  SET = s; CH = s.CH; RP = s.RP; RUBRIC = s.RUBRIC; GUIDE = s.GUIDE; ALLQ = CH.flatMap(c => c.quiz.map((q, i) => ({...q, ch: c.id, k: c.id + i}))); RPS = null; TEST = null;
+  const b = document.querySelector('.brand span'); if (b) b.textContent = s.name + ' · Alex CX Advisory';
+  if (VIEW.startsWith('ch-') && !CH.some(c => 'ch-' + c.id === VIEW)) VIEW = 'home';
+  return true;
+}
 const chDone = l => CH.filter(c => l.prog[c.id]?.done).length;
 const pctL = l => Math.round((chDone(l) / CH.length) * 70 + (l.rp.length ? Math.min(3, l.rp.length) / 3 * 15 : 0) + (l.test.pass ? 15 : 0));
 /* scenarios and notes from the suite's VOC analysis (masked aggregates only) */
@@ -67,7 +75,7 @@ function vHome() {
   return `<h2>${esc(l.name)}さんの研修</h2><p class="note">座学3週 → ネスティング2週 → 修了判定 → 独り立ち後90日のフォロー。章を読んで確認クイズに答え、AIロールプレイで電話の練習をして、修了テスト（80%以上）に合格すると修了証が出ます。</p>
   <div class="kpis" style="margin:12px 0"><div class="kpi"><div class="l">進み具合</div><div class="v num">${p}%</div><div class="bar"><i style="width:${p}%"></i></div></div><div class="kpi"><div class="l">読んだ章</div><div class="v num">${chDone(l)}/${CH.length}</div></div><div class="kpi"><div class="l">ロールプレイ</div><div class="v num">${l.rp.length}回</div><div class="note">平均 ${rpAvg(l) ?? '—'}点</div></div><div class="kpi"><div class="l">修了テスト</div><div class="v num">${l.test.best ?? '—'}${l.test.best != null ? '点' : ''}</div><div class="note">${l.test.pass ? '合格' : '80点で合格'}</div></div></div>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${next ? `<button class="btn pri" data-go="ch-${next.id}">次の章：${esc(next.t)}</button>` : ''}<button class="btn ai" data-go="roleplay">✦ AIロールプレイ</button><button class="btn" data-go="test">修了テスト</button>${l.test.pass ? '<button class="btn" id="certBtn">修了証を保存</button>' : ''}</div>
-  ${vocHomeCard()}<div class="chs">${CH.map((c, i) => { const pr = l.prog[c.id]; return `<button class="chc${pr?.done ? ' done' : ''}" data-go="ch-${c.id}"><span class="n">第${i + 1}章 · ${c.m}分</span><b>${esc(c.t)}</b><span class="note">${pr ? `クイズ ${pr.ok ?? 0}/3` : '未読'}</span></button>`; }).join('')}</div>`;
+  ${SUITE ? '' : `<div class="card" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>研修の内容</b><select id="setSel">${Object.values(SETS).map(x => `<option value="${x.k}"${x === SET ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select><span class="note">スイートとつながっているときは、案件の業種に合わせて自動で切り替わります。</span></div>`}${vocHomeCard()}<div class="chs">${CH.map((c, i) => { const pr = l.prog[c.id]; return `<button class="chc${pr?.done ? ' done' : ''}" data-go="ch-${c.id}"><span class="n">第${i + 1}章 · ${c.m}分</span><b>${esc(c.t)}</b><span class="note">${pr ? `クイズ ${pr.ok ?? 0}/3` : '未読'}</span></button>`; }).join('')}</div>`;
 }
 function vChapter(id) {
   const i = CH.findIndex(c => c.id === id), c = CH[i], l = cur(), pr = l.prog[c.id] || (l.prog[c.id] = {read: true, ans: {}});
@@ -81,12 +89,12 @@ function vChapter(id) {
 }
 let RPS = null; // {sc, msgs:[{r:'op'|'cu', t}], ended, result}
 function vRoleplay() {
-  if (!RPS) return `<div class="crumb"><a data-go="home">研修のトップ</a> › AIロールプレイ</div><h2>AIロールプレイ</h2><p class="note">AIがお客さまを演じます。あなたはオペレーターとして、最初の一言（名乗り）から始めてください。終わったら「終了して採点」を押すと、QAの評価シートの7項目で採点します。<span id="rpCap"></span></p>
+  if (!RPS) return `<div class="crumb"><a data-go="home">研修のトップ</a> › AIロールプレイ</div><h2>AIロールプレイ</h2><p class="note">AIが${SET.who}を演じます。あなたはオペレーターとして、最初の一言（名乗り）から始めてください。終わったら「終了して採点」を押すと、QAの評価シートの7項目で採点します。<span id="rpCap"></span></p>
     ${vocRP().length ? `<h3 style="margin:16px 0 0">スイートのVOCから（実際の声をもとにしたシナリオ）</h3><div class="g3" style="margin-top:10px">${vocRP().map(rpCard).join('')}</div><h3 style="margin:18px 0 0">基本のシナリオ</h3>` : ''}<div class="g3" style="margin-top:12px">${RP.map(r => `<button class="rpc" data-rp="${r.id}"><span class="lv">${'★'.repeat(r.lv)}${'☆'.repeat(3 - r.lv)}</span><h3 style="margin:4px 0">${esc(r.t)}</h3><span class="note">${esc(r.brief)}</span></button>`).join('')}</div>
     ${cur().rp.length ? `<div class="card" style="margin-top:14px"><h3>${esc(cur().name)}さんの記録</h3><table><thead><tr><th>日付</th><th>シナリオ</th><th>点数</th></tr></thead><tbody>${cur().rp.slice().reverse().slice(0, 10).map(r => `<tr><td class="num">${new Date(r.at).toLocaleDateString('ja-JP')}</td><td>${esc((rpFind(r.sc) || {}).t || r.sc)}</td><td class="num">${r.total}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   const sc = rpFind(RPS.sc); if (!sc) { RPS = null; return vRoleplay(); }
   return `<div class="crumb"><a data-go="roleplay" id="rpBack">ロールプレイ一覧</a> › ${esc(sc.t)}</div><h2>${esc(sc.t)}</h2><p class="note">${esc(sc.brief)}</p>
-  <div class="card"><div class="chat" id="chat">${RPS.msgs.map(m => `<div class="mc ${m.r}"><small>${m.r === 'cu' ? 'お客さま（AI）' : 'あなた'}</small>${esc(m.t)}</div>`).join('') || '<p class="note">「お電話ありがとうございます。○○生命の△△でございます。」のように名乗ってから始めましょう。</p>'}</div>
+  <div class="card"><div class="chat" id="chat">${RPS.msgs.map(m => `<div class="mc ${m.r}"><small>${m.r === 'cu' ? SET.who + '（AI）' : 'あなた'}</small>${esc(m.t)}</div>`).join('') || `<p class="note">${esc(SET.first)}</p>`}</div>
   ${RPS.ended ? '' : `<div class="inrow"><textarea id="rpIn" rows="2" placeholder="オペレーターとして話す内容を入力（Ctrl+Enterで送信）"></textarea><button class="btn mic" id="mic" hidden aria-label="音声入力">🎤</button><button class="btn pri" id="rpSend">送信</button></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center"><label class="note"><input type="checkbox" id="tts" ${RPS.tts ? 'checked' : ''}> お客さまの声を読み上げる</label><span class="sp"></span><button class="btn ai" id="rpEnd"${RPS.msgs.length < 2 ? ' disabled' : ''}>✦ 終了して採点</button></div>`}</div>
   <div id="rpRes">${RPS.result ? resHTML(RPS.result) : ''}</div>`;
@@ -136,6 +144,7 @@ function after() {
   const l = cur();
   document.querySelectorAll('.opt[data-q]').forEach(b => b.onclick = () => { const id = VIEW.slice(3), pr = l.prog[id]; pr.ans[+b.dataset.q] = +b.dataset.o; pr.ok = Object.values(pr.ans).filter(a => a === 0).length; if (Object.keys(pr.ans).length === 3) pr.done = true; save(); render(); });
   if ($('certBtn')) $('certBtn').onclick = cert;
+  if ($('setSel')) $('setSel').onchange = e => { S.set = e.target.value; useSet(S.set); save(); render(); };
   document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => { RPS = {sc: b.dataset.rp, msgs: [], ended: false, result: null, tts: !!TTS}; render(); });
   if ($('rpCap')) use('sample').then(s => { SAMPLE = s; if (!s) $('rpCap').textContent = ' （AIロールプレイは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます）'; });
   if (RPS && !RPS.ended) {
@@ -169,7 +178,7 @@ async function toggleMic() {
   DICT.start().catch(e => { b.classList.remove('on'); if (e?.code === 'not_granted') { DICT = null; b.hidden = true; } });
 }
 function rpPrompt(sc) {
-  return `あなたは${sc.voc ? (SUITE?.case?.industryName ? SUITE.case.industryName + 'の会社' : 'ある会社') : '生命保険会社'}のコールセンターに電話をかけてきたお客さまを演じます。新人オペレーターの研修用のロールプレイです。
+  return `${sc.voc ? `あなたは${SUITE?.case?.industryName ? SUITE.case.industryName + 'の会社' : 'ある会社'}のコールセンターに電話をかけてきたお客さまを演じます。` : SET.role}新人オペレーターの研修用のロールプレイです。
 # あなたの設定（オペレーターには見せない）
 ${sc.persona}
 # ルール
@@ -195,17 +204,17 @@ async function scoreRP() {
   if (!SAMPLE) { RPS.result = {err: 'AIの採点は、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。'}; render(); return; }
   $('rpRes').innerHTML = '<div class="card"><p class="note">採点しています…</p></div>';
   const tr = RPS.msgs.map(m => (m.r === 'op' ? 'オペレーター：' : 'お客さま：') + m.t).join('\n');
-  const prompt = `生命保険コールセンターの新人研修のQA担当として、次のロールプレイのオペレーターを採点してください。
+  const prompt = `${SET.qa}として、次のロールプレイのオペレーターを採点してください。
 # シナリオ\n${sc.t}：${sc.brief}\n# 会話\n${tr}
 # 採点の観点（各1〜5点）
-open=オープニング（名乗り・第一声）、verify=本人確認（契約の内容に触れる前に確認したか。本人以外への回答をしていないか）、listen=傾聴・共感（復唱、気づかい、お悔やみなど）、acc=正確な案内（推測や断定をしない、支払いの可否を言い切らない、必要書類と次の流れ）、hold=保留・確認の仕方（断ってから保留、待たせすぎない、折り返しの期日）、close=クロージング（まとめ、ほかに不明点の確認、お礼）、lang=言葉づかい（敬語、クッション言葉）。
+${SET.crit}
 該当する場面がなかった項目は、行動から妥当に判断する。
 # 出力（JSONのみ）
-{"s":{"open":n,"verify":n,"listen":n,"acc":n,"hold":n,"close":n,"lang":n},"good":["良かった点（2〜3個、具体的に）"],"improve":["直す点（2〜3個、具体的に）"],"better":[{"from":"オペレーターの実際の発言","to":"より良い言い方"}]}`;
+{"s":{${RUBRIC.map(([k]) => '"' + k + '":n').join(',')}},"good":["良かった点（2〜3個、具体的に）"],"improve":["直す点（2〜3個、具体的に）"],"better":[{"from":"オペレーターの実際の発言","to":"より良い言い方"}]}`;
   try {
     let o; if (SAMPLE.json) o = await SAMPLE.json(prompt, {cache: false}); else { const r = await SAMPLE(prompt, {cache: false}); o = JSON.parse(r.text.replace(/^[^{]*/, '').replace(/[^}]*$/, '')); }
     const s = {}; RUBRIC.forEach(([k]) => s[k] = Math.max(1, Math.min(5, Math.round(num(o?.s?.[k]) || 1))));
-    const total = Math.round(Object.values(s).reduce((a, b) => a + b, 0) / 35 * 100);
+    const total = Math.round(Object.values(s).reduce((a, b) => a + b, 0) / (RUBRIC.length * 5) * 100);
     RPS.result = {s, total, good: (o.good || []).map(String).slice(0, 4), improve: (o.improve || []).map(String).slice(0, 4), better: (o.better || []).slice(0, 3).map(b => ({from: String(b.from || ''), to: String(b.to || '')}))};
     cur().rp.push({sc: sc.id, at: Date.now(), total, s}); save();
   } catch (e) { RPS.result = {err: 'AIの採点を受け取れませんでした。もう一度お試しください。'}; }
@@ -213,7 +222,7 @@ open=オープニング（名乗り・第一声）、verify=本人確認（契�
 }
 async function cert() {
   const l = cur(), d = today();
-  const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>修了証 ${esc(l.name)}</title><style>body{font-family:"Noto Sans JP",serif;background:#fff;color:#14202e;display:grid;place-items:center;min-height:100vh;margin:0}.c{border:6px double #0b2a4a;padding:56px 72px;text-align:center;max-width:760px}h1{font-size:34px;letter-spacing:.2em;color:#0b2a4a}p{font-size:17px;line-height:1.9}.n{font-size:28px;font-weight:700;margin:18px 0}</style></head><body><div class="c"><h1>修 了 証</h1><div class="n">${esc(l.name)} 殿</div><p>あなたは生命保険コールセンター新人研修（全12章・AIロールプレイ・修了テスト）を修了し、<br>修了テストで ${l.test.best} 点を取得したことを証します。</p><p>${d}<br>Alex CX Advisory</p></div></body></html>`;
+  const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>修了証 ${esc(l.name)}</title><style>body{font-family:"Noto Sans JP",serif;background:#fff;color:#14202e;display:grid;place-items:center;min-height:100vh;margin:0}.c{border:6px double #0b2a4a;padding:56px 72px;text-align:center;max-width:760px}h1{font-size:34px;letter-spacing:.2em;color:#0b2a4a}p{font-size:17px;line-height:1.9}.n{font-size:28px;font-weight:700;margin:18px 0}</style></head><body><div class="c"><h1>修 了 証</h1><div class="n">${esc(l.name)} 殿</div><p>あなたは${esc(SET.name.replace(/・?新人研修.*$/, ''))}の新人研修（全${CH.length}章・AIロールプレイ・修了テスト）を修了し、<br>修了テストで ${l.test.best} 点を取得したことを証します。</p><p>${d}<br>Alex CX Advisory</p></div></body></html>`;
   const ok = await saveFile(`certificate_${d}.html`, html, 'text/html'); toast(ok ? '修了証を保存しました' : '保存できませんでした');
 }
 /* top bar */
@@ -226,9 +235,9 @@ $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
 /* suite link */
 async function suiteLink() {
   EMB = await use('embed'); if (!EMB) return;
-  const apply = inp => { try { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); if (!(VIEW === 'roleplay' && RPS)) render(); } catch (e) {} };
+  const apply = inp => { try { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); const sw = useSet(inp.case?.industry); emit(); if (sw || !(VIEW === 'roleplay' && RPS)) render(); } catch (e) {} };
   apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true);
 }
-const boot = d => { S = load(); if (d?.view) VIEW = d.view; if (d?.rps) RPS = d.rps; if (d?.test) TEST = d.test; const h = location.hash.slice(1); if (h) VIEW = h; render(); suiteLink(); };
+const boot = d => { S = load(); if (S.set) useSet(S.set); if (d?.view) VIEW = d.view; if (d?.rps) RPS = d.rps; if (d?.test) TEST = d.test; const h = location.hash.slice(1); if (h) VIEW = h; render(); suiteLink(); };
 const hot = window.claude?.hot; if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 }

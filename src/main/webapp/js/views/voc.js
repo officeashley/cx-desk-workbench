@@ -18,6 +18,7 @@ const VOC_ROLES = [
 const VOC_NEVER = /取引先|責任者|contact|account|顧客名|customer|氏名|名前|\bname\b|電話|phone|mobile|fax|メール|e-?mail|住所|address|郵便|zip|postal|生年月日|birth|所有者|担当者|owner|ユーザー|\buser\b|番号|number|\bid\b|ＩＤ/i;
 const VOC_TH = [ /* priority order: the first match is the case's theme */
   {k: 'agent', ja: '応対品質（態度・誤案内）', en: 'Agent handling (manner, wrong info)', re: /態度|失礼|言葉遣い|横柄|誤案内|間違った案内|案内が違|言われたことが違|説明が違|担当者によって|対応が悪|知識がない/, act: ['QA評価の項目と研修のテーマに入れ、該当の応対を聞き直す', 'Add to QA criteria and training topics; review the calls']},
+  {k: 'solicit', ja: '勧誘への不満（しつこい・目的が分からない）', en: 'Complaints about sales calls', re: /しつこ|迷惑電話|勧誘の電話|何度も電話がかかって|電話しないで|かけてこないで|架電停止|販売目的|売り込み/, act: ['架電停止の依頼をその日のうちに架電禁止リストへ入れ、同じ番号への架電回数に上限を設ける。名乗りと勧誘目的の明示を通話モニタリングで確かめる', 'Add do-not-call requests the same day, cap dials per number, and check name/purpose disclosure in call monitoring']},
   {k: 'repeat', ja: '何度も連絡・たらい回し', en: 'Repeat contact / transfers', re: /何度も|何回も|再度|二度目|2回目|3回目|また(電話|連絡|問い合わせ)|たらい回し|前回も|先日も|改めて|まだ解決|解決しない|折り返しがない/, act: ['再連絡の原因を特定し、一次解決できる権限と手順をそろえる', 'Find why customers call back; give agents the authority and steps to resolve first time']},
   {k: 'delay', ja: '届かない・遅い', en: 'Not arrived / delays', re: /届か|届いてい?ない|まだ(来|届|ない|入金)|遅い|遅れ|いつ(届|になる|まで|頃)|進捗|どうなって|入金されない|振り込まれない|返金(が|は)?(まだ|されない)|予定日を過ぎ|発送されない|いつ(発送|出荷|返金|入金|振り込)|準備中のまま/, act: ['発送・処理の状況を先回りで通知し、目安の日数を案内文に入れる', 'Notify status proactively and state expected timelines']},
   {k: 'wait', ja: '待ち時間・つながらない', en: 'Wait / can’t get through', re: /つながら|繋がら|待た|待ち時間|話し中|保留が長|長時間/, act: ['ピークの要員とシフトを見直し、コールバック予約を検討する（CSATへの影響に注意）', 'Rework peak staffing; consider callbacks (watch the CSAT impact)']},
@@ -33,8 +34,18 @@ const VOC_CLS = {prevent: ['防げた問い合わせ', 'Preventable', '#ff6b6b']
 const VOC_SELF = /変更したい|変更方法|やり方|方法を|方法が|手順|どこで|どうやって|いつまで|確認したい|知りたい|教えて|パスワード|再設定|住所変更|名義変更|支払方法|引き落とし日|使い方|必要書類|キャンセルしたい|キャンセル方法|再配達|在庫|再入荷|領収書/;
 /* keyword → words that appear in reason-row names (first row whose name contains one of them wins) */
 const VOC_RKW = [
+  /* outbound: complaints about the calls themselves; appointment changes */
+  [/架電停止|電話しないで|かけてこないで|しつこ|迷惑電話|勧誘の電話|二度と電話/, ['架電停止', '苦情']],
+  [/説明会|宿泊体験|来場の(予約|日程)/, ['アポ獲得', '予約']],
+  /* cross-border e-commerce (Temu): topics with their own rows */
+  [/詐欺|不審な(メール|SMS|ＳＭＳ|電話)|なりすまし|フィッシング/, ['不審な', '詐欺']],
+  [/差額返金|価格調整|遅配補償|遅延補償/, ['差額返金', '遅配補償']],
+  [/Temuクレジット|クレジット残高|不明な請求|身に覚えのない請求/, ['支払', '請求', 'クレジット']],
+  [/配達済み|配達完了|紛失|未着/, ['未着', '届かない', '書類の再送', '状況確認', '配送']],
+  [/足りない|不足している|破損|傷が|汚れが/, ['不足', '破損', '不具合']],
+  [/違う商品|注文と違う|別の商品が届/, ['不足', '違う商品', '返品']], /* EC without its own row: a return/exchange */
   [/給付|保険金|入院|手術|診断書|通院/, ['給付', '保険金']],
-  [/届か|届いてい?ない|再送|再発行|郵送|送付|お届け(?!先)|不在票|再配達|追跡/, ['書類の再送', '届かない', '状況確認', '配送']],
+  [/届か|届いてい?ない|再送|再発行|郵送|送付|お届け(?!先)|不在票|再配達|追跡/, ['書類の再送', '状況確認', '配送', '届かない']],
   [/配送|発送|配達|追跡|到着|いつ届/, ['配送', '状況確認']],
   [/住所|名義|改姓|氏名の変更|登録内容の変更/, ['住所', '名義', '変更']],
   [/解約|減額|退会|やめたい|返戻金/, ['解約']],
@@ -45,7 +56,7 @@ const VOC_RKW = [
   [/キャンセル|注文の変更|数量|届け先(を|の)?変更/, ['キャンセル', '注文']],
   [/返品|返金|交換/, ['返品', '返金']],
   [/使い方|使用方法|仕様|設定方法|やり方|商品について|サイズ表|素材|再入荷|在庫/, ['使い方', '仕様', '商品']],
-  [/不具合|故障|壊れ|動かない|初期不良|エラー|障害/, ['不具合']],
+  [/不具合|故障|壊れ|動かない|初期不良|エラー|障害/, ['不具合', '破損', '品質']],
   [/ログイン|パスワード|アカウント|認証|会員情報|メールアドレス(を|の)?変更|登録情報/, ['ログイン', 'アカウント', '会員']],
   [/連携|API|同期|インポート/, ['連携', '設定']],
   [/変更|手続き/, ['変更', '手続き']],
@@ -101,16 +112,18 @@ function vocLoad(buf, name) {
 }
 
 /* ---------- classification ---------- */
+/* the earlier hint wins (e.g. a dedicated 'missing parcel' row before a general delivery row) */
+function vocHintIdx(names, hints) { for (const h of hints) { const v = vnorm(h), i = names.findIndex(n => n.includes(v)); if (i >= 0) return i; } return -1; }
 function vocReasonIdx(text, rv, rows) {
   const names = rows.map(r => vnorm(r.n));
   if (rv) { const v = vnorm(rv); let i = names.findIndex(n => n && (n === v || n.includes(v) || v.includes(n))); if (i >= 0) return i;
-    for (const [re, hints] of VOC_RKW) if (re.test(rv)) { i = names.findIndex(n => hints.some(h => n.includes(vnorm(h)))); if (i >= 0) return i; } }
-  for (const [re, hints] of VOC_RKW) if (re.test(text)) return names.findIndex(n => hints.some(h => n.includes(vnorm(h)))); /* the first topic named decides; -1 if the case has no such reason */
+    for (const [re, hints] of VOC_RKW) if (re.test(rv)) { i = vocHintIdx(names, hints); if (i >= 0) return i; } }
+  for (const [re, hints] of VOC_RKW) if (re.test(text)) return vocHintIdx(names, hints); /* the first topic named decides; -1 if the case has no such reason */
   return -1;
 }
 function vocTheme(t) { for (const th of VOC_TH) if (th.re && th.re.test(t)) return th.k; return 'none'; }
 function vocClass(th, row, t) {
-  if (th === 'delay' || th === 'repeat' || th === 'system' || th === 'quality') return 'prevent';
+  if (th === 'delay' || th === 'repeat' || th === 'system' || th === 'quality' || th === 'solicit') return 'prevent';
   if (th === 'unclear' || ((th === 'none' || th === 'effort') && VOC_SELF.test(t))) return 'self';
   return row?.fd ? 'prevent' : 'human';
 }

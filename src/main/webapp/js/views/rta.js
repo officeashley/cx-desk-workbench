@@ -42,9 +42,54 @@ function rtaRes() {
     ${a.list.length ? `<ol style="padding-left:1.3em;margin:0">${a.list.map(x => `<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ol>` : `<p class="note">${L('しきい値の範囲内です。', 'Within thresholds.')}</p>`}
     <p class="note" style="margin-top:10px">${L('しきい値と打ち手の順番はプレイブック（E章）で変えられます。', 'Thresholds and action order live in the playbook.')}</p></div></div>`;
 }
+/* ---------- outbound intraday: pace to today's appointment target ---------- */
+const OB_ACTS = ['つながりの悪いリストから、資料請求・Web問い合わせや宿泊者・会員のリストに切り替える', 'つながりにくい時間帯は、検討中・かけ直しの約束を先に消化する', 'アポ率の低い担当者の通話を聞き、断り文句への切り返しをその場でコーチする',
+  'ダイヤラーの発信比率を見直す（つながったのに担当者が出られない無言電話を増やさない）', '休憩・研修をずらして、つながりやすい時間帯に人を集める', '架電停止の依頼は、その場で架電禁止リストに入れる（再勧誘の禁止）'];
+const OB_IDLE = ['来場前日・前々日の確認連絡を先に進める（来場率を上げる）', 'リストの整理と架電禁止リストの照合', '通話の振り返り・ロールプレイ'];
+const hm = s => { const m = String(s || '').match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : NaN; };
+function rtaObEval(c = C) {
+  const o = c.ob || {}, [h0, h1] = String(c.hours || '11:00-20:00').split(/[-〜~]/).map(hm), now = hm(o.slot), span = h1 - h0;
+  const frac = isFinite(now) && span > 0 ? clamp((now - h0) / span, 0, 1) : NaN, elapsedH = isFinite(frac) ? frac * span / 60 : NaN;
+  const dials = num(o.dials), conn = num(o.conn), rpc = num(o.rpc), appt = num(o.appt), tgtA = num(o.tgtA), login = num(o.login), plan = num(o.plan);
+  const exp = tgtA * frac, pace = exp > 0 ? appt / exp * 100 : NaN, connR = dials > 0 ? conn / dials * 100 : NaN, rpcR = dials > 0 ? rpc / dials * 100 : NaN, convR = rpc > 0 ? appt / rpc * 100 : NaN;
+  const dph = login > 0 && elapsedH > 0 ? dials / (login * elapsedH) : NaN, sg = plan > 0 ? (1 - login / plan) * 100 : NaN, t = ST.pb.rta;
+  const paceLv = !isFinite(pace) ? 'na' : pace >= 95 ? 'ok' : pace >= 80 ? 'warn' : 'bad', sgLv = !isFinite(sg) ? 'na' : sg >= t.staffGap[1] ? 'bad' : sg >= t.staffGap[0] ? 'warn' : 'ok';
+  const items = [
+    {k: 'pace', ja: 'アポのペース', en: 'Appointment pace', v: isFinite(pace) ? `${fx(appt)} / ${L('予定', 'expected')} ${fx(exp, 1)}（${pc(pace, 0)}）` : '–', lv: paceLv},
+    {k: 'conn', ja: '接続率', en: 'Connect rate', v: pc(connR, 0), lv: judge('conn', connR, c)},
+    {k: 'rpc', ja: '本人接続率', en: 'Right-party contact', v: pc(rpcR, 0), lv: judge('rpc', rpcR, c)},
+    {k: 'conv', ja: 'アポ獲得率（本人接続あたり）', en: 'Appointment rate', v: pc(convR, 1), lv: judge('conv', convR, c)},
+    {k: 'dph', ja: '1時間あたりの架電数（1人）', en: 'Dials per agent-hour', v: isFinite(dph) ? fx(dph, 0) + L('件', '') : '–', lv: judge('dph', dph, c)},
+    {k: 'staff', ja: '計画との人数差', en: 'Staff vs plan', v: isFinite(sg) ? (sg > 0 ? '−' : '+') + pc(Math.abs(sg), 0) : '–', lv: sgLv}];
+  const rank = {na: 0, ok: 1, warn: 2, bad: 3}, worst = items.reduce((a, i) => rank[i.lv] > rank[a] ? i.lv : a, 'na');
+  const leftH = isFinite(now) ? Math.max(0, (h1 - now) / 60) : NaN, perAppt = (rpcR > 0 && convR > 0) ? 1 / (rpcR / 100 * convR / 100) : NaN;
+  const needDph = leftH > 0 && login > 0 && isFinite(perAppt) ? Math.max(0, tgtA - appt) * perAppt / (login * leftH) : NaN;
+  return {items, lv: worst, pace, needDph, perAppt, leftH, over: isFinite(pace) && pace >= 120};
+}
+function rtaObRes() {
+  const e = rtaObEval(), acts = e.over ? OB_IDLE : e.lv === 'warn' ? OB_ACTS.slice(0, 3) : e.lv === 'bad' ? OB_ACTS : [];
+  return `<div class="g2"><div><div class="kpi big" style="margin-bottom:10px"><div class="l">${L('総合判定', 'Overall')}</div><div class="v">${chip(e.lv).replace('>', ' style="font-size:20px;padding:4px 14px">')}</div>
+    <div class="s">${isFinite(e.needDph) ? L('目標まで、残り時間に1人あたり1時間 ', 'To reach today’s target: ') + `<b class="num">${fx(e.needDph, 0)}</b>` + L('件の架電が必要', ' dials per agent-hour for the rest of the day') + (isFinite(e.perAppt) ? L('（今の率では1アポに約', ' (≈') + fx(e.perAppt, 0) + L('件の架電）', ' dials per appointment at today’s rates)') : '') : L('時刻・目標アポ・架電数・本人接続・アポ・在籍を入れると、目標までに必要な架電のペースを出します。', 'Enter time, target, dials, RPCs, appointments and agents to see the pace needed.')}</div></div>
+    <table><tbody>${e.items.map(i => `<tr><td>${esc(L(i.ja, i.en))}</td><td class="num">${esc(i.v)}</td><td>${chip(i.lv)}</td></tr>`).join('')}</tbody></table></div>
+    <div><h4>${e.over ? L('ペースが上回っているときにやること', 'When ahead of pace') : L('今やること（この順番で）', 'Do now (in this order)')}</h4>
+    ${acts.length ? `<ol style="padding-left:1.3em;margin:0">${acts.map(x => `<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ol>` : `<p class="note">${L('しきい値の範囲内です。', 'Within thresholds.')}</p>`}
+    <p class="note" style="margin-top:10px">${L('接続率・本人接続率・アポ率・架電数の判定は、プレイブックのKPI基準に従います。', 'Connect, RPC, appointment and dial thresholds follow the playbook KPI table.')}</p></div></div>`;
+}
+function rtaObView() {
+  const f = (k, ja, en, u) => fld('ob.' + k, L(ja, en), {t: k === 'slot' ? 'text' : 'num', unit: u}), o = C.ob;
+  return `<div class="hdr"><h2>${L('当日運用（アウトバウンド）', 'Intraday (outbound)')}</h2></div>
+    <p class="lead">${L('今の時刻までの架電数・接続・本人接続・アポを入れると、今日の目標アポに対するペースと、残り時間に必要な架電数、今やることを出します。営業時間は案件ハブの「営業時間」を使います。', 'Enter dials, connects, right-party contacts and appointments so far to see pace against today’s target, the dials needed for the rest of the day and what to do now. Hours come from the case hub.')}</p>
+    <div class="card"><div class="fg">${f('slot', '今の時刻', 'Time now')}${f('tgtA', '今日の目標アポ', 'Today’s target', L('件', ''))}${f('appt', 'ここまでのアポ', 'Appointments so far', L('件', ''))}${f('dials', 'ここまでの架電数', 'Dials so far', L('件', ''))}${f('conn', 'つながった数', 'Connects', L('件', ''))}${f('rpc', '本人と話せた数', 'Right-party contacts', L('件', ''))}${f('login', '今の在籍', 'Agents logged in', L('人', ''))}${f('plan', '計画の人数', 'Planned agents', L('人', ''))}</div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="rtLog">${L('この時刻を記録', 'Log now')}</button><button class="btn ai" id="rtAI">✦ ${L('状況をAIで説明', 'Explain with AI')}</button></div><div id="rtAIBox" class="aiBox" hidden></div></div>
+    <div class="card" id="rtRes">${rtaObRes()}</div>
+    <div class="card"><div class="hdr"><h3 style="margin:0">${L('記録', 'Log')}</h3><span class="sp"></span><button class="btn sm" id="rtCsv">${L('CSVで保存', 'Save CSV')}</button><button class="btn sm ghost" id="rtClr">${L('記録を消す', 'Clear log')}</button></div>
+      <div class="scroll"><table><thead><tr><th>${L('時刻', 'Time')}</th><th class="r">${L('架電', 'Dials')}</th><th class="r">${L('本人接続', 'RPC')}</th><th class="r">${L('アポ', 'Appts')}</th><th class="r">${L('目標', 'Target')}</th><th class="r">${L('在籍', 'Agents')}</th><th>${L('判定', 'Status')}</th></tr></thead>
+      <tbody>${(o.log || []).map(l => `<tr><td>${esc(l.t)}</td><td class="r num">${fx(l.dials)}</td><td class="r num">${fx(l.rpc)}</td><td class="r num">${fx(l.appt)}</td><td class="r num">${fx(l.tgtA)}</td><td class="r num">${fx(l.login)}</td><td>${chip(l.lv || 'na')}</td></tr>`).join('') || `<tr><td colspan="7" class="note">${L('まだ記録がありません。', 'Nothing logged yet.')}</td></tr>`}</tbody></table></div></div>`;
+}
 reg({
   id: 'rta', ja: '当日運用（RTA）', en: 'Intraday (RTA)',
   view() {
+    if (isOb()) return rtaObView();
     const f = (k, ja, en, u) => fld('rta.cur.' + k, L(ja, en), {t: k === 'slot' ? 'text' : 'num', unit: u});
     return `<div class="hdr"><h2>${L('当日運用（リアルタイム管理）', 'Intraday management')}</h2></div>
     <p class="lead">${L('30分ごとの数字を入れると、しきい値の判定、必要な在席人数（アーランC）、今やることを順番に出します。記録した30分は一覧に残り、翌日の予測と配置の見直しに使えます。', 'Enter the current half-hour to get threshold status, Erlang C staffing need and ordered actions. Logged intervals help tomorrow’s forecast.')}</p>
@@ -56,11 +101,19 @@ reg({
       <tbody>${C.rta.log.map(l => `<tr><td>${esc(l.t)}</td><td class="r num">${fx(l.fc)}</td><td class="r num">${fx(l.act)}</td><td class="r num">${l.fc ? pc((l.act / l.fc - 1) * 100, 0) : '–'}</td><td class="r num">${fx(l.login)}</td><td class="r num">${fx(l.q)}</td><td class="r num">${pc(l.slI, 0)}</td><td>${chip(l.lv || 'na')}</td></tr>`).join('') || `<tr><td colspan="8" class="note">${L('まだ記録がありません', 'No entries yet')}</td></tr>`}</tbody></table></div></div>`;
   },
   after() {
+    if (isOb()) {
+      const o = C.ob; o.log = o.log || [];
+      $('rtLog').onclick = () => { const e = rtaObEval(); o.log.push({t: o.slot, dials: num(o.dials), rpc: num(o.rpc), appt: num(o.appt), tgtA: num(o.tgtA), login: num(o.login), lv: e.lv}); touch(); render(); };
+      $('rtClr').onclick = () => dlg(L('記録を消しますか', 'Clear the log?'), '', [{t: L('キャンセル', 'Cancel'), cls: 'ghost'}, {t: L('消す', 'Clear'), cls: 'bad', fn: () => { o.log = []; touch(); render(); }}]);
+      $('rtCsv').onclick = () => saveFile(`${safeName(C.name)}_outbound_${stamp()}.csv`, '\ufefftime,dials,rpc,appointments,target,agents,status\n' + o.log.map(l => [l.t, l.dials, l.rpc, l.appt, l.tgtA, l.login, l.lv].join(',')).join('\n'), 'text/csv');
+      $('rtAI').onclick = () => aiInline('rtAIBox', 'アウトバウンドの当日運用について、今の時刻までの架電数・接続・本人接続・アポと今日の目標から、何が起きているか（原因の仮説）、今から15分以内にSVがやること、残りの時間の進め方（リストの切り替え・時間帯・コーチング）、明日のリストと配置で直すことを、短く書いてください。再勧誘の禁止など特定商取引法に反する打ち手は出さないこと。', {tier: 'default'});
+      return;
+    }
     $('rtLog').onclick = () => { const r = C.rta.cur, e = rtaEval(); C.rta.log.push({t: r.slot, fc: num(r.fc), act: num(r.act), login: num(r.login), q: num(r.q), slI: num(r.slI), lv: e.lv}); const m = String(r.slot || '').match(/^(\d{1,2}):(\d{2})$/); if (m) { const t = (+m[1]) * 60 + (+m[2]) + 30; r.slot = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); } touch(); render(); toast(L('記録しました', 'Logged')); };
     $('rtClr').onclick = () => dlg(L('記録を消しますか', 'Clear the log?'), '', [{t: L('キャンセル', 'Cancel'), cls: 'ghost'}, {t: L('消す', 'Clear'), cls: 'bad', fn: () => { C.rta.log = []; touch(); render(); }}]);
     $('rtCsv').onclick = () => saveFile(`${safeName(C.name)}_rta_${stamp()}.csv`, '\ufeffinterval,forecast,actual,agents,queue,sl,status\n' + C.rta.log.map(l => [l.t, l.fc, l.act, l.login, l.q, l.slI, l.lv].join(',')).join('\n'), 'text/csv');
     $('rtAI').onclick = () => aiInline('rtAIBox', '当日運用の今の30分について、何が起きているか（原因の仮説）と、今から15分以内にSVがやること、次の30分に備えること、翌日の予測と配置で直すことを、短く書いてください。', {tier: 'default'});
   },
-  upd() { $('rtRes').innerHTML = rtaRes(); },
+  upd() { $('rtRes').innerHTML = isOb() ? rtaObRes() : rtaRes(); },
   ai: () => [{ja: '今の状況での打ち手', en: 'What to do now', p: '当日運用の今の30分の判定から、SVが今やることを順番に、理由とあわせて短く書いてください。'}]
 });

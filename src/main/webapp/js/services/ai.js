@@ -38,10 +38,12 @@ function sysPrompt(lite = false) {
 function ctxCase(c = C, aggOnly = true, lite = false) {
   const T = TPL[c.industry] || TPL.gen, out = [];
   out.push(`# 案件\n業種: ${T.ja} / 席数: ${c.seats ?? '?'} / 在籍: ${c.hc ?? '?'} / 営業時間: ${c.hours} / 開始から${daysSince(c.start)}日目${c.demo ? ' / デモ案件' : ''}`);
-  const rows = KPI_DEF.filter(d => isFinite(num(c.kpi.base[d.k])) || isFinite(num(c.kpi.cur[d.k])) || isFinite(num(c.kpi.tgt[d.k])))
+  if (T.ai) out.push('# 業種の前提（必ず従う）\n' + T.ai + (T.note ? '\n注意：' + T.note : ''));
+  const rows = kset(c).filter(d => isFinite(num(c.kpi.base[d.k])) || isFinite(num(c.kpi.cur[d.k])) || isFinite(num(c.kpi.tgt[d.k])))
     .map(d => `${d.ja}: 基準${kval(d.k, num(c.kpi.base[d.k]))} → 現在${kval(d.k, num(c.kpi.cur[d.k]))} / 目標${kval(d.k, num(c.kpi.tgt[d.k]))} / 判定${JL[judge(d.k, num(c.kpi.cur[d.k]), c)][0]}`);
   if (rows.length) out.push('# KPI\n' + rows.join('\n'));
-  out.push(`# 呼量・要員の前提\n月間呼量 ${fx(nz(c.vol.month))}件 / シュリンケージ ${c.vol.shrink}% / 目標稼働率 ${c.vol.occT}% / 1人の月間勤務 ${c.vol.hpf}時間 / 1人の月額人件費 ${yen(nz(c.vol.fte))}`);
+  if (T.ob && c.ob) { try { const r = obCalc(c); out.push(`# アポから成約までの試算（リスト別・目安）\n${(c.ob.lists || []).map(l => `${l.n}: 架電の${l.sh}% / 本人接続率${l.rpc}% / アポ率${l.conv}% / 来場率${l.show}%`).join('\n')}\n月のアポ ${fx(r.appt, 0)}件 / 来場 ${fx(r.shows, 0)}件 / 成約 ${fx(r.deals, 1)}件 / 売上 ${yen(r.rev)} / 1アポあたりの費用 ${yen(r.cpa)}`); } catch (e) {} }
+  out.push(`# ${T.ob ? '架電' : '呼量'}・要員の前提\n${T.ob ? '月間の架電数' : '月間呼量'} ${fx(nz(c.vol.month))}件 / シュリンケージ ${c.vol.shrink}% / 目標稼働率 ${c.vol.occT}% / 1人の月間勤務 ${c.vol.hpf}時間 / 1人の月額人件費 ${yen(nz(c.vol.fte))}`);
   try { const a = autoCalc(c); out.push(`# 呼量削減・自動化の試算（シナリオ: ${['保守', '標準', '積極'][c.reasons.scn]}）\n` + c.reasons.rows.map((r, i) => `${r.n}: 構成比${r.sh}% AHT${r.aht}分 ${r.fd ? '［なくすべき問い合わせ］' : ''} 打ち手=${leverOf(r.lv, c).ja}`).join('\n') + `\n必要人数（SLを満たす人数） ${fx(a.fteB, 1)} → ${fx(a.fteA, 1)}（${fx(a.fteB - a.fteA, 1)}人減）/ 今のオペレーター ${fx(a.ag, 1)}人 / 年間の効果（採用回避を含む） ${yen(a.save)} / 今の人件費からの増減 ${yen(a.payDelta)} / 初期投資 ${yen(a.init)} / 回収 ${isFinite(a.payback) ? fx(a.payback, 1) + 'か月' : '—'}`); } catch (e) {}
   try { const r = impCalc(c); if (r) out.push(`# 効果測定（${kname(c.imp.metric)}）\n導入前平均 ${fx(r.mb, 2)} / 導入後平均 ${fx(r.ma, 2)} / 変化 ${fx(r.diff, 2)} / 導入前の週次標準偏差 ${fx(r.sdb, 2)} / 判定 ${r.verdict}${isFinite(r.did) ? ` / 差の差（パイロット−対照） ${fx(r.did, 2)}` : ''}`); } catch (e) {}
   try { const p = pplCalc(c); out.push(`# 研修・定着\n入社 ${p.hired}名 / 初回合格率 ${pc(p.fpyPct)} / 通過率 ${pc(p.tput)} / 離職1人あたりコスト ${yen(p.per)} / 年間離職コスト ${yen(p.annual)} / 離職理由: ${c.ppl.why.map(w => w.n + w.c).join('、')}`); } catch (e) {}

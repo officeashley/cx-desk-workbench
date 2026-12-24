@@ -67,7 +67,7 @@ function onField(e) {
 
 /* ---------- KPI status from playbook ---------- */
 function thFor(k, c = C) {
-  const base = (ST.pb.th || {})[k]; if (!base) return null;
+  const base = (ST.pb.th || {})[k] || PB_DEFAULT.th[k]; if (!base) return null;
   const ov = (TPL[c?.industry] || {}).th?.[k], tp = c?.temp ? TH_TEMP[k] : null;
   return Object.assign({}, base, ov || {}, tp || {});
 }
@@ -83,6 +83,12 @@ const JL = {ok: ['良い', 'Good'], warn: ['注意', 'Watch'], bad: ['危険', '
 const chip = lv => `<span class="chip ${lv}">${L(...JL[lv])}</span>`;
 const kdef = k => KPI_DEF.find(d => d.k === k) || (typeof VOC_KDEF !== 'undefined' && VOC_KDEF.find(d => d.k === k)) || {k, ja: k, en: k, u: ''};
 const kname = k => { const d = kdef(k); return L(d.ja, d.en); };
+/* industry helpers: outbound centers and email desks use their own KPI set and labels */
+const indT = (c = C) => TPL[c?.industry] || TPL.gen;
+const isOb = (c = C) => !!indT(c).ob;
+const kset = (c = C) => { const T = indT(c); return T.kpis ? T.kpis.map(kdef) : KPI_DEF.filter(d => !d.x || (d.x === 'em' && T.email)); };
+const kkeys = (c = C) => kset(c).map(d => d.k);
+const lbl = (k, ja, en, c = C) => { const v = indT(c).lbl?.[k]; return v ? L(v[0], v[1]) : L(ja, en); };
 const kval = (k, v) => { const d = kdef(k); if (!isFinite(v)) return '–'; return fx(v, d.d ?? (d.u === '%' ? 1 : 1)) + (d.u ? (d.u === '%' ? '%' : ' ' + L(d.u, d.ue || d.u)) : ''); };
 
 /* ---------- UI helpers ---------- */

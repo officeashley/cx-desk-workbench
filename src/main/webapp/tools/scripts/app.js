@@ -10,6 +10,8 @@ let saveT; const save = () => { const c = cur(); if (c) c.updated = Date.now(); 
 const cur = () => S.list.find(x => x.id === S.cur) || S.list[0];
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
 function dlg(t, b, btns) { $('dT').textContent = t; $('dB').innerHTML = b; $('dF').innerHTML = ''; btns.forEach(x => { const e = document.createElement('button'); e.className = 'btn ' + (x.c || ''); e.textContent = x.t; e.onclick = async () => { const r = x.f ? await x.f() : undefined; if (r !== false) $('dlg').hidden = true; }; $('dF').appendChild(e); }); $('dlg').hidden = false; }
+/* default call purpose for the AI draft, by suite industry */
+const TASK_BY_IND = {ec: '注文した商品が届かないという問い合わせ', tsob: '宿泊体験＋説明会のアポを取る発信（宿泊者・ホテル会員のリスト）', temu: '配送が遅れている・届かないという問い合わせ'};
 async function use(n) { try { return (await window.claude?.use?.(n)) || null; } catch (e) { return null; } }
 async function saveFile(name, data, mime) { const blob = new Blob([data], {type: mime}); const dl = await use('downloads'); if (dl) { try { await dl.save({filename: name, data: blob}); return true; } catch (e) { return false; } } try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); return true; } catch (e) { return false; } }
 const nid = () => 'n' + Math.random().toString(36).slice(2, 8);
@@ -190,7 +192,7 @@ async function checkAI(withVoc) {
 async function createAI(pre) {
   pre = pre && pre.task ? pre : null; const v0 = SUITE?.voc?.reasons?.[0];
   SAMPLE = SAMPLE ?? await use('sample');
-  dlg('AIでスクリプトを作る', SAMPLE ? `<div class="fl"><label for="aInd">業種</label><input type="text" id="aInd" value="${esc(SUITE?.case?.industryName || '保険')}"></div><div class="fl"><label for="aTask">用件（どんな電話か）</label><input type="text" id="aTask" value="${esc(pre?.task || (v0 ? vocTask(v0) : '給付金の請求書類が届かないという問い合わせ'))}"></div><div class="fl"><label for="aRule">守ること・社内ルール（任意）</label><textarea id="aRule" rows="3" placeholder="例：本人確認は証券番号・氏名・生年月日。支払いの可否は言い切らない。">${esc(pre?.rule || '')}</textarea></div><p class="note">15〜30ステップ程度のツリーを作ります。できたら必ず中身を確認してください。</p><div id="aOut"></div>` : '<p class="note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</p>',
+  dlg('AIでスクリプトを作る', SAMPLE ? `<div class="fl"><label for="aInd">業種</label><input type="text" id="aInd" value="${esc(SUITE?.case?.industryName || '保険')}"></div><div class="fl"><label for="aTask">用件（どんな電話か）</label><input type="text" id="aTask" value="${esc(pre?.task || (v0 ? vocTask(v0) : (TASK_BY_IND[SUITE?.case?.industry] || '給付金の請求書類が届かないという問い合わせ')))}"></div><div class="fl"><label for="aRule">守ること・社内ルール（任意）</label><textarea id="aRule" rows="3" placeholder="例：本人確認は証券番号・氏名・生年月日。支払いの可否は言い切らない。">${esc(pre?.rule || '')}</textarea></div><p class="note">15〜30ステップ程度のツリーを作ります。できたら必ず中身を確認してください。</p><div id="aOut"></div>` : '<p class="note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</p>',
     SAMPLE ? [{t: 'キャンセル', c: 'ghost'}, {t: '作成', c: 'ai', f: async () => {
       $('aOut').innerHTML = '<div class="aibox note">作成しています（30秒ほど）…</div>';
       try {
@@ -218,7 +220,11 @@ $('fileIn').onchange = async e => { const f = e.target.files[0]; e.target.value 
 $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
 /* ---------- suite link ---------- */
 function emit() { if (EMB && SUITE?.caseId) { try { EMB.emit({suite: 'cx-suite', tool: 'scr', caseId: SUITE.caseId, data: {scripts: S.list.length, steps: S.list.reduce((a, s) => a + Object.keys(s.nodes).length, 0), names: S.list.map(s => s.name).slice(0, 8)}}); } catch (e) {} } }
-async function suiteLink() { EMB = await use('embed'); if (!EMB) return; const apply = inp => { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); $('tabVoc').hidden = !inp.voc && VIEW !== 'voc'; if (VIEW === 'voc') render(); }; apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true); }
+async function suiteLink() { EMB = await use('embed'); if (!EMB) return; const apply = inp => { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); $('tabVoc').hidden = !inp.voc && VIEW !== 'voc';
+    /* the first time a suite case is linked, open the sample script for its industry (added if missing) */
+    const smp = SAMPLE_BY_IND[inp.case?.industry]; S.linked = S.linked || {};
+    if (smp && !S.linked[inp.caseId]) { let sc = S.list.find(x => x.sample && x.name === smp[0]); if (!sc) { sc = fromSample(smp); S.list.push(sc); } S.linked[inp.caseId] = 1; S.cur = sc.id; SEL = null; save(); render(); return; }
+    if (VIEW === 'voc') render(); }; apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true); }
 const boot = d => { S = load(); if (d?.view) VIEW = d.view; if (d?.sel) SEL = d.sel; if (d?.run) RUN = d.run; const h = location.hash.slice(1); if (['tree', 'run', 'text', 'voc'].includes(h)) VIEW = h; render(); suiteLink(); };
 const hot = window.claude?.hot; if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 }
