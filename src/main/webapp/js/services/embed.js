@@ -12,12 +12,22 @@ const TOOLS = {
   scr: {view: 'scripts', slug: '45547536-9ba6-462e-b705-88fe981cf932', url: '/tools/scripts/', ja: 'トークスクリプト', en: 'Talk Scripts',
     rja: '応対の流れをツリーで設計し、オペレーター画面で分岐をたどりながら使う。AIで下書き、言い回しの改善、コンプライアンス点検。', ren: 'Design call flows as a branching tree, run them step by step, with AI drafting and compliance checks.'}
 };
-let EMBED = undefined; const EH = {};
+let EMBED = undefined; const EH = {}, EHP = {}; /* EHP: last payload sent to each tool */
 async function getEmbed() { if (EMBED !== undefined) return EMBED; try { EMBED = (await window.claude?.use?.('embed')) || null; } catch (e) { EMBED = null; } return EMBED; }
+/* VOC for the Training and Talk script tools: masked aggregates and the saved drafts only */
+function embedVoc() {
+  const v = C.voc; if (!v || !v.n || typeof VOC_TK === 'undefined') return null;
+  const cut = s => String(s || '').slice(0, 3000), lab = k => VOC_TK[k]?.ja || k;
+  return {n: v.n, from: v.from, to: v.to, cls: v.CL,
+    reasons: v.R.slice(0, 8).map(r => { const p = Object.entries(r.th).filter(([k]) => k !== 'none').sort((a, b) => b[1] - a[1])[0];
+      return {n: r.n, cnt: r.cnt, share: Math.round(r.cnt / v.n * 1000) / 10, prevent: Math.round(r.cls.prevent / r.cnt * 100), self: Math.round(r.cls.self / r.cnt * 100), pain: p ? lab(p[0]) : '', q: (v.Q[r.n] || []).slice(0, 3)}; }),
+    themes: v.T.filter(t => t.k !== 'none').slice(0, 6).map(t => ({k: t.k, ja: lab(t.k), cnt: t.cnt, ex: (v.EX[t.k] || []).slice(0, 2)})),
+    out: {faq: cut(v.out?.faq), script: cut(v.out?.script), train: cut(v.out?.train)}};
+}
 function embedPayload() {
   return {suite: 'cx-suite', v: 1, caseId: C.id, lang: LANG,
     case: {name: C.name, industry: C.industry, industryName: (TPL[C.industry] || TPL.gen).ja, seats: C.seats, hc: C.hc, hours: C.hours, demo: !!C.demo},
-    kpi: {base: C.kpi.base, cur: C.kpi.cur, tgt: C.kpi.tgt}, vol: C.vol};
+    kpi: {base: C.kpi.base, cur: C.kpi.cur, tgt: C.kpi.tgt}, vol: C.vol, voc: embedVoc()};
 }
 function embedHosts() {
   const host = $('embeds'); if (host.children.length) return;
@@ -26,7 +36,13 @@ function embedHosts() {
 function embedShow(tool) {
   embedHosts();
   Object.keys(TOOLS).forEach(k => $('emb_' + k).parentElement && $('emb_' + k).classList.toggle('on', k === tool));
-  if (tool && !EH[tool]) embedRender(tool);
+  if (tool && !EH[tool]) embedRender(tool); else if (tool) embedSync(tool);
+}
+/* send the case again when a tool is shown and the data changed since (e.g. a new VOC analysis) */
+function embedSync(tool) {
+  const h = EH[tool]; if (!h || h === 'pending' || !h.update) return;
+  const p = embedPayload(), j = JSON.stringify(p); if (EHP[tool] === j) return; EHP[tool] = j;
+  try { h.update({server: 'Artifacts', tool: 'render_artifact', input: {slug: TOOLS[tool].slug, input: p}, theme: 'dark'}); } catch (e) {}
 }
 async function embedRender(tool) {
   const t = TOOLS[tool]; if (!t.slug) return;
@@ -34,14 +50,15 @@ async function embedRender(tool) {
   const E = await getEmbed();
   if (!E || !E.render) { EH[tool] = null; return; }
   try {
-    const h = await E.render($('emb_' + tool), {server: 'Artifacts', tool: 'render_artifact', input: {slug: t.slug, input: embedPayload()}, theme: 'dark'});
+    const p0 = embedPayload(); EHP[tool] = JSON.stringify(p0);
+    const h = await E.render($('emb_' + tool), {server: 'Artifacts', tool: 'render_artifact', input: {slug: t.slug, input: p0}, theme: 'dark'});
     EH[tool] = h;
     h.onMessage?.(m => onToolMsg(tool, m));
     h.onStatus?.(s => { if (s && s.status === 'blocked') toast(L(t.ja + 'を表示できません：' + (s.reason || ''), 'Cannot show ' + t.en)); });
   } catch (e) { EH[tool] = null; }
 }
 function embedCaseChanged() {
-  Object.entries(EH).forEach(([tool, h]) => { if (h && h !== 'pending' && h.update) { try { h.update({server: 'Artifacts', tool: 'render_artifact', input: {slug: TOOLS[tool].slug, input: embedPayload()}, theme: 'dark'}); } catch (e) {} } });
+  Object.entries(EH).forEach(([tool, h]) => { if (h && h !== 'pending' && h.update) { const p = embedPayload(); EHP[tool] = JSON.stringify(p); try { h.update({server: 'Artifacts', tool: 'render_artifact', input: {slug: TOOLS[tool].slug, input: p}, theme: 'dark'}); } catch (e) {} } });
 }
 /* untrusted message from a tool */
 function onToolMsg(tool, m) {

@@ -29,6 +29,27 @@ async function saveFile(name, data, mime) { const blob = new Blob([data], {type:
 /* ---------- metrics ---------- */
 const chDone = l => CH.filter(c => l.prog[c.id]?.done).length;
 const pctL = l => Math.round((chDone(l) / CH.length) * 70 + (l.rp.length ? Math.min(3, l.rp.length) / 3 * 15 : 0) + (l.test.pass ? 15 : 0));
+/* scenarios and notes from the suite's VOC analysis (masked aggregates only) */
+const VLV = {agent: 3, repeat: 3, wait: 3, delay: 2, quality: 2, system: 2, price: 2, unclear: 1, effort: 1};
+function vocRP() {
+  const v = SUITE?.voc; if (!v?.themes?.length) return [];
+  const ind = String(SUITE.case?.industryName || '').slice(0, 20);
+  return v.themes.slice(0, 4).map(t => {
+    const r = (v.reasons || []).find(x => x.pain === t.ja) || (v.reasons || [])[0] || {}, ex = (t.ex || []).slice(0, 2).map(e => String(e).slice(0, 90));
+    return {id: 'voc-' + t.k, voc: true, t: 'VOC：' + t.ja, lv: VLV[t.k] || 2,
+      brief: (r.n ? '用件「' + r.n + '」。' : '') + (ex[0] ? '実際の声（伏せ字）：「' + ex[0].slice(0, 60) + '」' : ''),
+      persona: `あなたは${ind || 'この会社'}のお客さま。用件は「${r.n || 'お問い合わせ'}」で、困っていることは「${t.ja}」。実際に寄せられた声（個人情報は伏せ字）：${ex.map(e => '「' + e + '」').join('')}。この声に近い状況を、自分のこととして話す。名前や注文番号などは架空のものを自分で決め、聞かれたら答える。${['agent', 'repeat', 'wait'].includes(t.k) ? '最初は不満が強く、少しきつい口調。対応がよければ落ち着く。' : ''}`};
+  });
+}
+const rpFind = id => RP.concat(vocRP()).find(r => r.id === id) || null;
+const rpCard = r => `<button class="rpc" data-rp="${esc(r.id)}"><span class="lv">${'★'.repeat(r.lv)}${'☆'.repeat(3 - r.lv)}</span><h3 style="margin:4px 0">${esc(r.t)}</h3><span class="note">${esc(r.brief)}</span></button>`;
+function vocHomeCard() {
+  const v = SUITE?.voc; if (!v?.themes?.length) return '';
+  return `<div class="card" style="margin-bottom:16px"><h3 style="margin-top:0">顧客の声（VOC）から</h3><p class="note">スイートのVOC分析（ケース${Number(v.n).toLocaleString()}件、${esc(v.from)}〜${esc(v.to)}、個人情報は伏せ字）で多い不満です。研修とロールプレイで重点的に練習してください。</p>
+    <ul class="pts">${v.themes.slice(0, 3).map(t => `<li><b>${esc(t.ja)}</b>　${Number(t.cnt).toLocaleString()}件${t.ex?.[0] ? `<br><span class="note">「${esc(String(t.ex[0]).slice(0, 70))}」</span>` : ''}</li>`).join('')}</ul>
+    ${v.out?.train ? `<h4>研修のテーマ（スイートで作った下書き）</h4><div class="vocTxt">${esc(v.out.train)}</div>` : `<p class="note">スイートのVOC分析で「研修のテーマ」を作って保存すると、ここに出ます。</p>`}
+    <div style="margin-top:10px"><button class="btn ai" data-go="roleplay">✦ VOCのシナリオでロールプレイ</button></div></div>`;
+}
 const rpAvg = l => l.rp.length ? Math.round(l.rp.reduce((a, r) => a + r.total, 0) / l.rp.length) : null;
 function gradeG(l, i) { const g = l.g[i] || {}, G = S.grid[i]; if (!isFinite(num(g.hrs)) || !isFinite(num(g.cnt)) || !isFinite(num(g.qa))) return null; return num(g.hrs) >= G.hrs && num(g.cnt) >= G.cnt && (S.base - num(g.qa)) <= G.gap; }
 function stage(l) { if (l.status === 'left') return ['退職', 'bad']; const r = [0, 1, 2, 3].map(i => gradeG(l, i)); if (r[2] === true) return ['修了（初回）', 'ok']; if (r[3] === true) return ['修了（延長）', 'ok']; if (r[2] === false && r[3] !== true) return [r[3] === false ? '延長も未達' : '延長中', 'warn']; if (r[1] != null) return ['ネスティング2週目', 'warn']; if (r[0] != null) return ['ネスティング1週目', 'warn']; return [l.test.pass ? '座学修了' : '座学中', '']; }
@@ -46,7 +67,7 @@ function vHome() {
   return `<h2>${esc(l.name)}さんの研修</h2><p class="note">座学3週 → ネスティング2週 → 修了判定 → 独り立ち後90日のフォロー。章を読んで確認クイズに答え、AIロールプレイで電話の練習をして、修了テスト（80%以上）に合格すると修了証が出ます。</p>
   <div class="kpis" style="margin:12px 0"><div class="kpi"><div class="l">進み具合</div><div class="v num">${p}%</div><div class="bar"><i style="width:${p}%"></i></div></div><div class="kpi"><div class="l">読んだ章</div><div class="v num">${chDone(l)}/${CH.length}</div></div><div class="kpi"><div class="l">ロールプレイ</div><div class="v num">${l.rp.length}回</div><div class="note">平均 ${rpAvg(l) ?? '—'}点</div></div><div class="kpi"><div class="l">修了テスト</div><div class="v num">${l.test.best ?? '—'}${l.test.best != null ? '点' : ''}</div><div class="note">${l.test.pass ? '合格' : '80点で合格'}</div></div></div>
   <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${next ? `<button class="btn pri" data-go="ch-${next.id}">次の章：${esc(next.t)}</button>` : ''}<button class="btn ai" data-go="roleplay">✦ AIロールプレイ</button><button class="btn" data-go="test">修了テスト</button>${l.test.pass ? '<button class="btn" id="certBtn">修了証を保存</button>' : ''}</div>
-  <div class="chs">${CH.map((c, i) => { const pr = l.prog[c.id]; return `<button class="chc${pr?.done ? ' done' : ''}" data-go="ch-${c.id}"><span class="n">第${i + 1}章 · ${c.m}分</span><b>${esc(c.t)}</b><span class="note">${pr ? `クイズ ${pr.ok ?? 0}/3` : '未読'}</span></button>`; }).join('')}</div>`;
+  ${vocHomeCard()}<div class="chs">${CH.map((c, i) => { const pr = l.prog[c.id]; return `<button class="chc${pr?.done ? ' done' : ''}" data-go="ch-${c.id}"><span class="n">第${i + 1}章 · ${c.m}分</span><b>${esc(c.t)}</b><span class="note">${pr ? `クイズ ${pr.ok ?? 0}/3` : '未読'}</span></button>`; }).join('')}</div>`;
 }
 function vChapter(id) {
   const i = CH.findIndex(c => c.id === id), c = CH[i], l = cur(), pr = l.prog[c.id] || (l.prog[c.id] = {read: true, ans: {}});
@@ -61,9 +82,9 @@ function vChapter(id) {
 let RPS = null; // {sc, msgs:[{r:'op'|'cu', t}], ended, result}
 function vRoleplay() {
   if (!RPS) return `<div class="crumb"><a data-go="home">研修のトップ</a> › AIロールプレイ</div><h2>AIロールプレイ</h2><p class="note">AIがお客さまを演じます。あなたはオペレーターとして、最初の一言（名乗り）から始めてください。終わったら「終了して採点」を押すと、QAの評価シートの7項目で採点します。<span id="rpCap"></span></p>
-    <div class="g3" style="margin-top:12px">${RP.map(r => `<button class="rpc" data-rp="${r.id}"><span class="lv">${'★'.repeat(r.lv)}${'☆'.repeat(3 - r.lv)}</span><h3 style="margin:4px 0">${esc(r.t)}</h3><span class="note">${esc(r.brief)}</span></button>`).join('')}</div>
-    ${cur().rp.length ? `<div class="card" style="margin-top:14px"><h3>${esc(cur().name)}さんの記録</h3><table><thead><tr><th>日付</th><th>シナリオ</th><th>点数</th></tr></thead><tbody>${cur().rp.slice().reverse().slice(0, 10).map(r => `<tr><td class="num">${new Date(r.at).toLocaleDateString('ja-JP')}</td><td>${esc((RP.find(x => x.id === r.sc) || {}).t || r.sc)}</td><td class="num">${r.total}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
-  const sc = RP.find(r => r.id === RPS.sc);
+    ${vocRP().length ? `<h3 style="margin:16px 0 0">スイートのVOCから（実際の声をもとにしたシナリオ）</h3><div class="g3" style="margin-top:10px">${vocRP().map(rpCard).join('')}</div><h3 style="margin:18px 0 0">基本のシナリオ</h3>` : ''}<div class="g3" style="margin-top:12px">${RP.map(r => `<button class="rpc" data-rp="${r.id}"><span class="lv">${'★'.repeat(r.lv)}${'☆'.repeat(3 - r.lv)}</span><h3 style="margin:4px 0">${esc(r.t)}</h3><span class="note">${esc(r.brief)}</span></button>`).join('')}</div>
+    ${cur().rp.length ? `<div class="card" style="margin-top:14px"><h3>${esc(cur().name)}さんの記録</h3><table><thead><tr><th>日付</th><th>シナリオ</th><th>点数</th></tr></thead><tbody>${cur().rp.slice().reverse().slice(0, 10).map(r => `<tr><td class="num">${new Date(r.at).toLocaleDateString('ja-JP')}</td><td>${esc((rpFind(r.sc) || {}).t || r.sc)}</td><td class="num">${r.total}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+  const sc = rpFind(RPS.sc); if (!sc) { RPS = null; return vRoleplay(); }
   return `<div class="crumb"><a data-go="roleplay" id="rpBack">ロールプレイ一覧</a> › ${esc(sc.t)}</div><h2>${esc(sc.t)}</h2><p class="note">${esc(sc.brief)}</p>
   <div class="card"><div class="chat" id="chat">${RPS.msgs.map(m => `<div class="mc ${m.r}"><small>${m.r === 'cu' ? 'お客さま（AI）' : 'あなた'}</small>${esc(m.t)}</div>`).join('') || '<p class="note">「お電話ありがとうございます。○○生命の△△でございます。」のように名乗ってから始めましょう。</p>'}</div>
   ${RPS.ended ? '' : `<div class="inrow"><textarea id="rpIn" rows="2" placeholder="オペレーターとして話す内容を入力（Ctrl+Enterで送信）"></textarea><button class="btn mic" id="mic" hidden aria-label="音声入力">🎤</button><button class="btn pri" id="rpSend">送信</button></div>
@@ -148,7 +169,7 @@ async function toggleMic() {
   DICT.start().catch(e => { b.classList.remove('on'); if (e?.code === 'not_granted') { DICT = null; b.hidden = true; } });
 }
 function rpPrompt(sc) {
-  return `あなたは生命保険会社のコールセンターに電話をかけてきたお客さまを演じます。新人オペレーターの研修用のロールプレイです。
+  return `あなたは${sc.voc ? (SUITE?.case?.industryName ? SUITE.case.industryName + 'の会社' : 'ある会社') : '生命保険会社'}のコールセンターに電話をかけてきたお客さまを演じます。新人オペレーターの研修用のロールプレイです。
 # あなたの設定（オペレーターには見せない）
 ${sc.persona}
 # ルール
@@ -158,7 +179,7 @@ ${sc.persona}
 - 用件が片付いて会話が自然に終わったら、最後のセリフの末尾に [END] と書く。`;
 }
 async function custTurn() {
-  const sc = RP.find(r => r.id === RPS.sc); SAMPLE = SAMPLE ?? await use('sample');
+  const sc = rpFind(RPS.sc); if (!sc) return; SAMPLE = SAMPLE ?? await use('sample');
   if (!SAMPLE) { RPS.msgs.push({r: 'cu', t: '（AIロールプレイは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます）'}); render(); return; }
   const msgs = RPS.msgs.map((m, i) => ({role: m.r === 'op' ? 'user' : 'assistant', content: i === 0 ? rpPrompt(sc) + '\n\n# オペレーターの発言\n' + m.t : m.t}));
   const ch = $('chat'), d = document.createElement('div'); d.className = 'mc cu'; d.innerHTML = '<small>お客さま（AI）</small>…'; ch.appendChild(d); ch.scrollTop = 1e9;
@@ -170,7 +191,7 @@ async function custTurn() {
   } catch (e) { d.remove(); toast(e?.code === 'rate_limited' ? '混み合っています。少し待ってから送ってください' : 'AIの応答を受け取れませんでした'); RPS.msgs.pop(); render(); }
 }
 async function scoreRP() {
-  const sc = RP.find(r => r.id === RPS.sc); RPS.ended = true; SAMPLE = SAMPLE ?? await use('sample'); render();
+  const sc = rpFind(RPS.sc); if (!sc) return; RPS.ended = true; SAMPLE = SAMPLE ?? await use('sample'); render();
   if (!SAMPLE) { RPS.result = {err: 'AIの採点は、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。'}; render(); return; }
   $('rpRes').innerHTML = '<div class="card"><p class="note">採点しています…</p></div>';
   const tr = RPS.msgs.map(m => (m.r === 'op' ? 'オペレーター：' : 'お客さま：') + m.t).join('\n');
@@ -205,7 +226,7 @@ $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
 /* suite link */
 async function suiteLink() {
   EMB = await use('embed'); if (!EMB) return;
-  const apply = inp => { try { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); } catch (e) {} };
+  const apply = inp => { try { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); if (!(VIEW === 'roleplay' && RPS)) render(); } catch (e) {} };
   apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true);
 }
 const boot = d => { S = load(); if (d?.view) VIEW = d.view; if (d?.rps) RPS = d.rps; if (d?.test) TEST = d.test; const h = location.hash.slice(1); if (h) VIEW = h; render(); suiteLink(); };

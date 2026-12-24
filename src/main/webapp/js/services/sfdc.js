@@ -66,6 +66,7 @@ function sfHeaderIdx(rows) {
 function sfClass(h) {
   if (!h) return 'skip';
   if (SF_OWNERISH.test(h) && !SF_CUST.test(h)) return 'ok';
+  if (/満足度|csat|satisfaction|\bnps\b/i.test(h) && !/電話|メール|住所|コメント|comment|自由記述|理由|reason|text/i.test(h)) return 'ok'; /* e.g. 顧客満足度: a score, not personal data */
   if (SF_STRICT.test(h)) return 'pii';
   if (SF_ROLES.some(r => r[3].test(h))) return 'ok';
   return SF_SOFT.test(h) ? 'pii' : 'ok';

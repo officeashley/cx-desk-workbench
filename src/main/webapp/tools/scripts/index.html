@@ -44,6 +44,8 @@ main{padding:14px 16px 60px}
 .tag{font-size:11px;color:var(--mute);border:1px dashed var(--line);border-radius:6px;padding:1px 6px}
 .aibox{border:1px solid #2c2448;background:#110e1c;border-radius:10px;padding:12px;margin-top:10px;font-size:14px}
 ul.cl{margin:.3em 0;padding-left:1.2em}
+.vocTxt{white-space:pre-wrap;font-size:13.5px;line-height:1.75;background:var(--el);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:320px;overflow:auto}
+.vscroll{overflow-x:auto}.vt{width:100%;border-collapse:collapse;font-size:13.5px;min-width:720px}.vt th{font-size:12px;color:var(--mute);text-align:left;padding:7px;border-bottom:1px solid var(--line);white-space:nowrap;background:none}.vt td{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:top}.vt .r{text-align:right;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -53,7 +55,7 @@ ul.cl{margin:.3em 0;padding-left:1.2em}
   <span class="sp"></span><span id="suiteTag" class="tag" hidden></span>
   <button class="btn" id="bNew">＋ 新規</button><button class="btn ai" id="bAI">✦ AIで作成</button><button class="btn ghost" id="bBk">バックアップ</button>
 </header>
-<nav class="tabs" role="tablist"><button class="tab" data-v="tree">ツリー・編集</button><button class="tab" data-v="run">オペレーター画面</button><button class="tab" data-v="text">台本（テキスト）</button></nav>
+<nav class="tabs" role="tablist"><button class="tab" data-v="tree">ツリー・編集</button><button class="tab" data-v="run">オペレーター画面</button><button class="tab" data-v="text">台本（テキスト）</button><button class="tab" data-v="voc" id="tabVoc" hidden>顧客の声（VOC）</button></nav>
 <main id="main"><p class="note">読み込み中…</p></main>
 <div id="dlg" class="dlg" hidden><div class="dlgB"><h3 id="dT"></h3><div id="dB"></div><div id="dF" style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap"></div></div></div>
 <div id="toast" class="toast" role="status"></div>

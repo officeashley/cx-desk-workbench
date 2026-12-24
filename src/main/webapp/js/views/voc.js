@@ -42,11 +42,11 @@ const VOC_RKW = [
   [/契約内容|保障内容|補償内容|証券|満期|特約/, ['契約内容', '契約']],
   [/見直し|相談|検討|プラン/, ['見直し', '相談']],
   [/苦情|クレーム|ひどい|失礼|怒|態度|つながら|待た/, ['苦情']],
-  [/キャンセル|注文の変更|数量|届け先/, ['キャンセル', '注文']],
+  [/キャンセル|注文の変更|数量|届け先(を|の)?変更/, ['キャンセル', '注文']],
   [/返品|返金|交換/, ['返品', '返金']],
   [/使い方|使用方法|仕様|設定方法|やり方|商品について|サイズ表|素材|再入荷|在庫/, ['使い方', '仕様', '商品']],
   [/不具合|故障|壊れ|動かない|初期不良|エラー|障害/, ['不具合']],
-  [/ログイン|パスワード|アカウント|認証/, ['ログイン', 'アカウント']],
+  [/ログイン|パスワード|アカウント|認証|会員情報|メールアドレス(を|の)?変更|登録情報/, ['ログイン', 'アカウント', '会員']],
   [/連携|API|同期|インポート/, ['連携', '設定']],
   [/変更|手続き/, ['変更', '手続き']],
   [/問い合わせ|質問|確認/, ['問い合わせ', '確認']]
@@ -105,7 +105,7 @@ function vocReasonIdx(text, rv, rows) {
   const names = rows.map(r => vnorm(r.n));
   if (rv) { const v = vnorm(rv); let i = names.findIndex(n => n && (n === v || n.includes(v) || v.includes(n))); if (i >= 0) return i;
     for (const [re, hints] of VOC_RKW) if (re.test(rv)) { i = names.findIndex(n => hints.some(h => n.includes(vnorm(h)))); if (i >= 0) return i; } }
-  for (const [re, hints] of VOC_RKW) if (re.test(text)) { const i = names.findIndex(n => hints.some(h => n.includes(vnorm(h)))); if (i >= 0) return i; }
+  for (const [re, hints] of VOC_RKW) if (re.test(text)) return names.findIndex(n => hints.some(h => n.includes(vnorm(h)))); /* the first topic named decides; -1 if the case has no such reason */
   return -1;
 }
 function vocTheme(t) { for (const th of VOC_TH) if (th.re && th.re.test(t)) return th.k; return 'none'; }
@@ -120,8 +120,9 @@ function vocRecords() {
   return raw.body.map(r => {
     const subj = vocMask(g(r, 'subject')), desc = vocMask(g(r, 'desc')), rv = g(r, 'reason'), t = subj + ' ' + desc;
     if (!t.trim() && !rv) return null;
-    const ri = vocReasonIdx(t, rv, rows), th = vocTheme(t), cs = sfNum(g(r, 'csat')), ro = sfBool(g(r, 'reopen'));
-    return {t: 'start' in map ? sfDate(g(r, 'start'), ord) : NaN, ri, th, cls: vocClass(th, rows[ri], t), cs, ro, subj, txt: vocClip((subj ? subj + '：' : '') + desc, 90), ch: g(r, 'origin'), ai: false};
+    const tc = t.replace(/［[^］]{1,6}］|〇〇/g, ' '); /* mask tokens such as ［住所］ must not count as keywords */
+    const ri = vocReasonIdx(tc, rv, rows), th = vocTheme(tc), cs = sfNum(g(r, 'csat')), ro = sfBool(g(r, 'reopen'));
+    return {t: 'start' in map ? sfDate(g(r, 'start'), ord) : NaN, ri, th, cls: vocClass(th, rows[ri], tc), cs, ro, subj, txt: vocClip((subj ? subj + '：' : '') + desc, 90), ch: g(r, 'origin'), ai: false};
   }).filter(Boolean);
 }
 function vocAgg(recs) {
@@ -298,7 +299,7 @@ function vocResult(v) {
     <div class="vocCand">${cands.map(c => { const dup = have.has('voc:' + c.key); return `<label class="chk vc"><input type="checkbox" data-vck="${esc(c.key)}"${dup ? ' disabled' : ' checked'}> <span><b>${esc(c.title)}</b>${dup ? ` <span class="pill">${L('作成済み', 'Exists')}</span>` : ''}<br><span class="note">${esc(c.note)}</span></span></label>`; }).join('') || `<p class="note">${L('候補はありません。', 'No candidates.')}</p>`}</div>
     <div class="row" style="gap:8px;margin-top:10px"><button class="btn pri" id="vocTasks"${cands.length ? '' : ' disabled'}>${L('選んだタスクを作る', 'Create selected tasks')}</button><button class="btn ghost" data-go="tasks">${L('タスク・スケジュールを開く', 'Open Tasks')}</button></div></div>
   <div class="card" id="vocC3"><h3>3. ${L('FAQ・トークスクリプト・研修', 'FAQ, talk script and training')}</h3>
-    <p class="note">${L('用件ごとのよくある件名を題材に、FAQ案、トークスクリプトの直す点、研修のテーマを作ります。AIの下書きは「保存」で案件に残ります。トークスクリプトやトレーニングのツールには自動では渡らないので、下の欄からコピーして使ってください。', 'Uses the frequent subjects per reason to draft FAQ entries, talk-script fixes and training topics. Saved drafts stay with the case; they are not sent to the Talk scripts or Training tools automatically, so copy them from the fields below.')}</p>
+    <p class="note">${L('用件ごとのよくある件名を題材に、FAQ案、トークスクリプトの直す点、研修のテーマを作ります。AIの下書きは「保存」で案件に残り、トークスクリプト（「顧客の声（VOC）」タブ）とトレーニング（研修のトップ）にも渡ります。VOCの不満をもとにしたロールプレイのシナリオも、トレーニングに自動で入ります。', 'Uses the frequent subjects per reason to draft FAQ entries, talk-script fixes and training topics. Saved drafts stay with the case and are passed to Talk scripts (the “VOC” tab) and Training (its home page). Training also gets role-play scenarios built from the VOC pain points.')}</p>
     <details><summary>${L('よくある件名（伏せ字済み）', 'Frequent subjects (masked)')}</summary>${Object.entries(v.Q).map(([kk, a]) => `<h4>${esc(kk)}</h4><ul class="vocEx">${a.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`).join('')}</details>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn ai" data-vocai="faq">✦ ${L('FAQ案を作る', 'Draft FAQ')}</button><button class="btn ai" data-vocai="script">✦ ${L('トークスクリプトの直す点', 'Talk-script fixes')}</button><button class="btn ai" data-vocai="train">✦ ${L('研修のテーマ', 'Training topics')}</button></div>
     ${['faq', 'script', 'train'].map(x => `<div id="vocAIBox_${x}" class="aiBox" hidden></div>`).join('')}

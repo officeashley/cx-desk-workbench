@@ -93,12 +93,30 @@ function vText() {
     <pre id="txt" style="white-space:pre-wrap;font:14px/1.7 'Noto Sans JP',system-ui;margin-top:12px">${esc(out)}</pre></div>`;
 }
 /* ---------- render ---------- */
+/* the suite's VOC analysis (masked aggregates only) */
+const vocTask = r => `${r.n}${r.q?.length ? '（よくある件名：' + r.q.join('、') + '）' : ''}${r.pain ? '。主な不満：' + r.pain : ''}`;
+function vocBrief() {
+  const v = SUITE?.voc; if (!v) return '';
+  return `\n# 顧客の声（VOC、ケース${v.n}件、個人情報は伏せ字）\n多い用件：${(v.reasons || []).slice(0, 6).map(r => `${r.n} ${r.share}%（防げた${r.prevent}%、主な不満：${r.pain || 'なし'}）`).join(' / ')}\n多い不満と声：${(v.themes || []).slice(0, 5).map(t => `【${t.ja} ${t.cnt}件】${(t.ex || []).join(' ／ ')}`).join(' ')}\n`;
+}
+function vVoc() {
+  const v = SUITE?.voc;
+  if (!v) return '<h2>顧客の声（VOC）から直す</h2><p class="note">スイートのVOC分析の結果がまだありません。スイートの「VOC分析」でケースを分類すると、ここに出ます。</p>';
+  const cp = (id, title, txt) => txt ? `<div class="card"><div style="display:flex;gap:8px;align-items:center"><h3 style="margin:0">${title}</h3><span class="sp"></span><button class="btn sm" data-cp="${id}">コピー</button></div><div class="vocTxt" id="${id}">${esc(txt)}</div></div>` : '';
+  return `<h2>顧客の声（VOC）から直す</h2><p class="note">スイートのVOC分析（ケース${Number(v.n).toLocaleString()}件、${esc(v.from)}〜${esc(v.to)}、個人情報は伏せ字）から、多い用件と不満を出しています。用件の「✦ AIで作る」で、その用件のスクリプトを作れます。</p>
+  <div class="card"><div class="vscroll"><table class="vt"><thead><tr><th>用件</th><th class="r">件数</th><th class="r">構成比</th><th class="r">防げた</th><th>主な不満</th><th>よくある件名</th><th></th></tr></thead><tbody>
+  ${(v.reasons || []).map((r, i) => `<tr><td><b>${esc(r.n)}</b></td><td class="r">${Number(r.cnt).toLocaleString()}</td><td class="r">${r.share}%</td><td class="r">${r.prevent}%</td><td>${esc(r.pain || '—')}</td><td class="note">${(r.q || []).map(esc).join('<br>')}</td><td><button class="btn sm ai" data-vr="${i}">✦ AIで作る</button></td></tr>`).join('')}</tbody></table></div></div>
+  ${cp('vcScript', 'スクリプトの直す点（スイートで作った下書き）', v.out?.script)}${cp('vcFaq', 'FAQ案（スイートで作った下書き）', v.out?.faq)}
+  ${v.out?.script || v.out?.faq ? '' : '<p class="note">スイートのVOC分析で「トークスクリプトの直す点」や「FAQ案」を作って保存すると、ここに出ます。</p>'}
+  <div class="card"><h3>今のスクリプトをVOCで点検</h3><p class="note">「${esc(cur().name)}」を、VOCで多い不満と声に照らしてAIで点検します。</p><button class="btn ai" id="vChk">✦ VOCで点検</button><div id="chkBox"></div></div>`;
+}
 function render() {
   $('sel').innerHTML = S.list.map(s => `<option value="${s.id}"${s.id === S.cur ? ' selected' : ''}>${esc(s.name)}${s.sample ? '（サンプル）' : ''}</option>`).join('');
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === VIEW));
   const sc = cur(); if (SEL && !sc.nodes[SEL]) SEL = null;
   const t0 = $('tree'), keep = t0 && render.sc === sc.id && render.z === Z ? [t0.scrollLeft, t0.scrollTop] : null;
-  $('main').innerHTML = VIEW === 'run' ? vRun() : VIEW === 'text' ? vText() : vTree();
+  $('tabVoc').hidden = !SUITE?.voc && VIEW !== 'voc';
+  $('main').innerHTML = VIEW === 'run' ? vRun() : VIEW === 'text' ? vText() : VIEW === 'voc' ? vVoc() : vTree();
   const t1 = $('tree'); if (t1) { if (keep) { t1.scrollLeft = keep[0]; t1.scrollTop = keep[1]; } else { t1.scrollLeft = 0; t1.scrollTop = Math.max(0, +t1.dataset.ry * Z - t1.clientHeight / 3); } }
   render.sc = sc.id; render.z = Z;
   bind(); EMB?.fit?.(true); window.claude?.hot?.snapshot?.(() => ({view: VIEW, sel: SEL, run: RUN}));
@@ -115,6 +133,11 @@ function bind() {
     ['rReset', 'rReset2'].forEach(i => $(i) && ($(i).onclick = () => { RUN = null; render(); }));
     $('rCopy') && ($('rCopy').onclick = () => { const t = [...RUN.hist, {id: RUN.at}].map(h => sc.nodes[h.id].title + (h.label ? '（' + h.label + '）' : '')).join(' → '); navigator.clipboard?.writeText(t).then(() => toast('コピーしました'), () => {}); });
     clearInterval(render.ti); render.ti = setInterval(() => { const t = $('timer'); if (!t || !RUN) return clearInterval(render.ti); const s = Math.floor((Date.now() - RUN.t0) / 1000); t.textContent = `通話 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+  }
+  if (VIEW === 'voc') {
+    document.querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { const r = SUITE?.voc?.reasons?.[+b.dataset.vr]; if (r) createAI({task: vocTask(r), rule: r.pain ? `VOCで多い不満「${r.pain}」を防ぐ言い回しと、先回りの案内を入れる。` : ''}); });
+    document.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => navigator.clipboard?.writeText($(b.dataset.cp).innerText).then(() => toast('コピーしました'), () => {}));
+    $('vChk') && ($('vChk').onclick = () => checkAI(true));
   }
   if (VIEW === 'text') {
     $('tCopy').onclick = () => navigator.clipboard?.writeText($('txt').innerText).then(() => toast('コピーしました'), () => {});
@@ -155,18 +178,19 @@ async function improveAI(n) {
     $('impOk').onclick = () => { n.text = t; save(); render(); toast('反映しました'); };
   } catch (e) { box.innerHTML = '<div class="aibox note">AIの応答を受け取れませんでした。</div>'; }
 }
-async function checkAI() {
+async function checkAI(withVoc) {
   SAMPLE = SAMPLE ?? await use('sample'); const box = $('chkBox');
   if (!SAMPLE) { box.innerHTML = '<div class="aibox note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</div>'; return; }
   box.innerHTML = '<div class="aibox note">点検しています…</div>';
   const sc = cur(), txt = Object.values(sc.nodes).map(n => `[${n.id}] ${n.title}（${tl(n.type)}）「${n.text}」 分岐: ${n.opts.map(o => o.label + '→' + (sc.nodes[o.to]?.title || '未設定')).join(' / ')}`).join('\n');
-  try { const o = await SAMPLE.json(`コールセンターの品質管理（QA）担当として、次のトークスクリプトを点検してください。観点：本人確認の抜け、断定的な約束（支払い・金額・日付の言い切り）、不利な情報の伝え漏れ、苦情・エスカレーションの導線、行き止まり（分岐が未設定）、言葉づかい。\n# スクリプト：${sc.name}（${sc.industry || ''}）\n${txt}\n# 出力（JSONのみ）\n{"ok":["良い点"],"issues":[{"step":"ステップの見出し","problem":"問題","fix":"直し方"}]}`, {cache: false});
+  try { const o = await SAMPLE.json(`コールセンターの品質管理（QA）担当として、次のトークスクリプトを点検してください。観点：本人確認の抜け、断定的な約束（支払い・金額・日付の言い切り）、不利な情報の伝え漏れ、苦情・エスカレーションの導線、行き止まり（分岐が未設定）、言葉づかい。\n# スクリプト：${sc.name}（${sc.industry || ''}）\n${txt}\n${withVoc === true ? vocBrief() + '追加の観点：VOCで多い不満を、このスクリプトで防げているか。防げていない不満ごとに、直す点を出す。\n' : ''}# 出力（JSONのみ）\n{"ok":["良い点"],"issues":[{"step":"ステップの見出し","problem":"問題","fix":"直し方"}]}`, {cache: false});
     box.innerHTML = `<div class="aibox"><b>良い点</b><ul class="cl">${(o.ok || []).slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}</ul><b>直す点</b><ul class="cl">${(o.issues || []).slice(0, 8).map(x => `<li><b>${esc(x.step)}</b>：${esc(x.problem)} → ${esc(x.fix)}</li>`).join('') || '<li>なし</li>'}</ul></div>`;
   } catch (e) { box.innerHTML = '<div class="aibox note">AIの応答を受け取れませんでした。</div>'; }
 }
-async function createAI() {
+async function createAI(pre) {
+  pre = pre && pre.task ? pre : null; const v0 = SUITE?.voc?.reasons?.[0];
   SAMPLE = SAMPLE ?? await use('sample');
-  dlg('AIでスクリプトを作る', SAMPLE ? `<div class="fl"><label for="aInd">業種</label><input type="text" id="aInd" value="保険"></div><div class="fl"><label for="aTask">用件（どんな電話か）</label><input type="text" id="aTask" value="給付金の請求書類が届かないという問い合わせ"></div><div class="fl"><label for="aRule">守ること・社内ルール（任意）</label><textarea id="aRule" rows="3" placeholder="例：本人確認は証券番号・氏名・生年月日。支払いの可否は言い切らない。"></textarea></div><p class="note">15〜30ステップ程度のツリーを作ります。できたら必ず中身を確認してください。</p><div id="aOut"></div>` : '<p class="note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</p>',
+  dlg('AIでスクリプトを作る', SAMPLE ? `<div class="fl"><label for="aInd">業種</label><input type="text" id="aInd" value="${esc(SUITE?.case?.industryName || '保険')}"></div><div class="fl"><label for="aTask">用件（どんな電話か）</label><input type="text" id="aTask" value="${esc(pre?.task || (v0 ? vocTask(v0) : '給付金の請求書類が届かないという問い合わせ'))}"></div><div class="fl"><label for="aRule">守ること・社内ルール（任意）</label><textarea id="aRule" rows="3" placeholder="例：本人確認は証券番号・氏名・生年月日。支払いの可否は言い切らない。">${esc(pre?.rule || '')}</textarea></div><p class="note">15〜30ステップ程度のツリーを作ります。できたら必ず中身を確認してください。</p><div id="aOut"></div>` : '<p class="note">AIは、スイートの「保守・サポート」でAIのアクセスコードを入れると使えます。</p>',
     SAMPLE ? [{t: 'キャンセル', c: 'ghost'}, {t: '作成', c: 'ai', f: async () => {
       $('aOut').innerHTML = '<div class="aibox note">作成しています（30秒ほど）…</div>';
       try {
@@ -186,7 +210,7 @@ function validate(o) {
 /* ---------- top bar ---------- */
 $('sel').onchange = e => { S.cur = e.target.value; SEL = null; RUN = null; save(); render(); };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { VIEW = t.dataset.v; location.hash = VIEW; render(); });
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['tree', 'run', 'text'].includes(h)) { VIEW = h; render(); } });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['tree', 'run', 'text', 'voc'].includes(h)) { VIEW = h; render(); } });
 $('bNew').onclick = () => { const id = nid(), id2 = nid(); const sc = {id: 'sc' + Math.random().toString(36).slice(2, 8), name: '新しいスクリプト', industry: '', root: id, updated: Date.now(), nodes: {[id]: {id, type: 'open', title: 'オープニング', text: 'お電話ありがとうございます。○○、担当の△△でございます。', note: '', opts: [{label: 'ご用件を伺う', to: id2}]}, [id2]: {id: id2, type: 'ask', title: '用件の確認', text: '本日はどのようなご用件でしょうか。', note: '', opts: []}}}; S.list.push(sc); S.cur = sc.id; SEL = id2; VIEW = 'tree'; save(); render(); };
 $('bAI').onclick = createAI;
 $('bBk').onclick = () => dlg('バックアップ', '<p class="note">すべてのスクリプトをJSONで保存・復元します。</p>', [{t: '読み込む', c: 'ghost', f: () => { $('fileIn').click(); }}, {t: '保存', c: 'pri', f: () => { saveFile('talk-scripts.json', JSON.stringify({app: 'talk-scripts', v: 1, S}, null, 1), 'application/json'); }}]);
@@ -194,7 +218,7 @@ $('fileIn').onchange = async e => { const f = e.target.files[0]; e.target.value 
 $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
 /* ---------- suite link ---------- */
 function emit() { if (EMB && SUITE?.caseId) { try { EMB.emit({suite: 'cx-suite', tool: 'scr', caseId: SUITE.caseId, data: {scripts: S.list.length, steps: S.list.reduce((a, s) => a + Object.keys(s.nodes).length, 0), names: S.list.map(s => s.name).slice(0, 8)}}); } catch (e) {} } }
-async function suiteLink() { EMB = await use('embed'); if (!EMB) return; const apply = inp => { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); }; apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true); }
-const boot = d => { S = load(); if (d?.view) VIEW = d.view; if (d?.sel) SEL = d.sel; if (d?.run) RUN = d.run; const h = location.hash.slice(1); if (['tree', 'run', 'text'].includes(h)) VIEW = h; render(); suiteLink(); };
+async function suiteLink() { EMB = await use('embed'); if (!EMB) return; const apply = inp => { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); $('tabVoc').hidden = !inp.voc && VIEW !== 'voc'; if (VIEW === 'voc') render(); }; apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true); }
+const boot = d => { S = load(); if (d?.view) VIEW = d.view; if (d?.sel) SEL = d.sel; if (d?.run) RUN = d.run; const h = location.hash.slice(1); if (['tree', 'run', 'text', 'voc'].includes(h)) VIEW = h; render(); suiteLink(); };
 const hot = window.claude?.hot; if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 }
