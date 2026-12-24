@@ -61,10 +61,21 @@ async function aiRun(question, {extra = '', el = null, tier = 'default', chat = 
     return r.text;
   } catch (e) {
     if (chat) AIHIST.pop();
+    if (e?.code === 'not_granted' && el && aiCodeMode()) { aiCodeForm(el, Boolean(window.SUITE_PLATFORM.hasCode()), () => aiRun(question, {extra, el, tier, chat})); return null; }
     const msg = e?.code === 'not_granted' ? L('AIを使う権限がありません。「保守・サポート」でログインかアクセスコードを確認してください。', 'Not allowed to use AI. Check sign-in or the access code under Maintenance.') : e?.code === 'rate_limited' ? L('混み合っています。少し時間をおいてください。', 'Busy — please try again shortly.') : e?.name === 'AbortError' || e?.code === 'aborted' ? L('中止しました。', 'Stopped.') : L('AIの応答を受け取れませんでした。', 'No AI response.');
     if (el) el.innerHTML = `<p class="note">${msg}</p>` + (e?.text ? md(e.text) : '');
     return e?.text || null;
   } finally { aiBusy = null; }
+}
+/* access-code mode (Vercel build): ask for the code right where AI is used, then retry */
+function aiCodeMode() { return window.SUITE_PLATFORM?.cfg?.aiMode === 'code'; }
+function aiCodeForm(el, wrong, retry) {
+  el.innerHTML = `<p class="note">${wrong ? L('アクセスコードが違います。Vercelの AI_ACCESS_CODE と同じ合言葉を入れてください。', 'Wrong access code. Enter the same code as AI_ACCESS_CODE in Vercel.') : L('AIを使うには、アクセスコード（Vercelに入れた合言葉）を一度だけ入れてください。この端末に保存されます。', 'Enter the access code (the one set in Vercel) once to use AI. It is kept on this device.')}</p>
+    <div class="row" style="gap:6px;align-items:center"><input type="password" class="aiCodeIn" autocomplete="off" placeholder="${L('アクセスコード', 'Access code')}" style="flex:1;min-width:0"><button type="button" class="btn ai aiCodeOk">${L('保存して送る', 'Save and send')}</button></div>`;
+  const inp = el.querySelector('.aiCodeIn'), ok = el.querySelector('.aiCodeOk');
+  const go = () => { const v = inp.value.trim(); if (v.length < 8) { inp.focus(); return; } window.SUITE_PLATFORM.setCode(v); SAMPLE = undefined; retry && retry(); };
+  ok.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } };
+  setTimeout(() => inp.focus(), 0);
 }
 /* drawer */
 function aiOpen(on = true) {

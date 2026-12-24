@@ -1,7 +1,8 @@
 'use strict';
 /* Terms & disclaimers, and maintenance (version, self-check, error log, bug report, restore points, support desk) */
-const APP_VER = '2.0.1', DATA_VER = 3, TERMS_VER = '1.1';
+const APP_VER = '2.0.2', DATA_VER = 3, TERMS_VER = '1.1';
 const CHANGELOG = [
+  ['2.0.2', '2026-12-24', 'AIのアクセスコードを、AIパネルの中でそのまま入力できるようにした（違うときはその場で知らせる）。', 'The AI access code can be entered right in the AI panel (with a clear message when it is wrong).'],
   ['2.0.1', '2026-12-24', 'AIの接続先にGroq（無料枠）を選べるようにした。長いロールプレイ、無料枠の上限、AIの返答の読み取りに対応。ツール内の案内文をVercel版に合わせた。', 'AI can use Groq (free tier). Handles long role-plays, free-tier limits and AI JSON replies; tool notes updated for the Vercel build.'],
   ['2.0.0', '2026-12-24', 'GitHub／Vercel版。claude.aiの外で動くように、AIはVercelの関数経由、クラウド保存はSupabase（任意）、5つのツールは同じサイトのページに。検索ボックスを追加', 'GitHub / Vercel edition: AI via a Vercel Function, optional Supabase cloud save, the five tools served on the same site; search box'],
   ['1.9.0', '2026-12-24', '生成AIの効果・費用と自社運営のコスト（人件費、SV、設備）を相場で設定。呼量削減・AI自動化に「ROIの計算と根拠」を追加', 'Market values for GenAI and in-house costs; “How the ROI is calculated” card'],
