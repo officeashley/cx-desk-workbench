@@ -6,7 +6,7 @@ const KEY = 'talk-scripts.v1', COLW = 340, ROWH = 80, NW = 214, NH = 62;
 let Z = 1;
 let S, VIEW = 'tree', SEL = null, RUN = null, EMB = null, SUITE = null, SAMPLE;
 const load = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.list) && o.list.length) return o; } catch (e) {} const a = fromSample(S_INS), b = fromSample(S_EC); return {v: 1, cur: a.id, list: [a, b]}; };
-let saveT; const save = () => { const c = cur(); if (c) c.updated = Date.now(); if (SUITE?.caseId && S.cur) { S.byCase = S.byCase || {}; S.byCase[SUITE.caseId] = S.cur; } clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} emit(); }, 400); };
+let saveT; const save = () => { const c = cur(); if (c) c.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} emit(); }, 400); };
 const cur = () => S.list.find(x => x.id === S.cur) || S.list[0];
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
 function dlg(t, b, btns) { $('dT').textContent = t; $('dB').innerHTML = b; $('dF').innerHTML = ''; btns.forEach(x => { const e = document.createElement('button'); e.className = 'btn ' + (x.c || ''); e.textContent = x.t; e.onclick = async () => { const r = x.f ? await x.f() : undefined; if (r !== false) $('dlg').hidden = true; }; $('dF').appendChild(e); }); $('dlg').hidden = false; }
@@ -222,11 +222,8 @@ $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
 function emit() { if (EMB && SUITE?.caseId) { try { EMB.emit({suite: 'cx-suite', tool: 'scr', caseId: SUITE.caseId, data: {scripts: S.list.length, steps: S.list.reduce((a, s) => a + Object.keys(s.nodes).length, 0), names: S.list.map(s => s.name).slice(0, 8)}}); } catch (e) {} } }
 async function suiteLink() { EMB = await use('embed'); if (!EMB) return; const apply = inp => { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); emit(); $('tabVoc').hidden = !inp.voc && VIEW !== 'voc';
     /* the first time a suite case is linked, open the sample script for its industry (added if missing) */
-    const smp = SAMPLE_BY_IND[inp.case?.industry]; S.linked = S.linked || {}; S.byCase = S.byCase || {};
-    const mine = S.byCase[inp.caseId];
-    if (mine && S.list.some(x => x.id === mine)) { if (S.cur !== mine) { S.cur = mine; SEL = null; RUN = null; save(); render(); return; } }
-    else if (smp) { let sc = S.list.find(x => x.sample && x.name === smp[0]); if (!sc) { sc = fromSample(smp); S.list.push(sc); } S.linked[inp.caseId] = 1; S.cur = sc.id; SEL = null; RUN = null; save(); render(); return; }
-    else save(); /* a case without its own sample keeps the script that is open now */
+    const smp = SAMPLE_BY_IND[inp.case?.industry]; S.linked = S.linked || {};
+    if (smp && !S.linked[inp.caseId]) { let sc = S.list.find(x => x.sample && x.name === smp[0]); if (!sc) { sc = fromSample(smp); S.list.push(sc); } S.linked[inp.caseId] = 1; S.cur = sc.id; SEL = null; save(); render(); return; }
     if (VIEW === 'voc') render(); }; apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true); }
 const boot = d => { S = load(); if (d?.view) VIEW = d.view; if (d?.sel) SEL = d.sel; if (d?.run) RUN = d.run; const h = location.hash.slice(1); if (['tree', 'run', 'text', 'voc'].includes(h)) VIEW = h; render(); suiteLink(); };
 const hot = window.claude?.hot; if (hot?.ready) hot.ready(boot); else boot(hot?.data);
