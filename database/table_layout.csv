@@ -1,7 +1,6 @@
 テーブル,カラム,型,NOT NULL,キー・制約,説明
-cx_cases,owner_id,uuid,Yes,PK1・FK auth.users.id,所有ユーザー（Auth UID）
-cx_cases,case_id,text,Yes,PK2・英数字等80文字以内,案件識別子
-cx_cases,title,text,Yes,50000文字以内,案件名
-cx_cases,payload,jsonb,Yes,オブジェクト・case_id一致・1MiB以内,案件データ本体
-cx_cases,created_at,timestamptz,Yes,DEFAULT now(),クラウド作成日時
-cx_cases,updated_at,timestamptz,Yes,DEFAULT now(),案件更新日時
+suite_docs,owner_id,uuid,Yes,PK1・FK auth.users.id・DEFAULT auth.uid(),所有ユーザー（Supabase AuthのユーザーID）
+suite_docs,path,text,Yes,PK2・data/users/<自分のID>/… の形だけ,文書の場所（案件・プレイブック）
+suite_docs,body,jsonb,Yes,オブジェクト・1MiB以内,文書の中身（JSON文字列を json 項目に持つ）
+suite_docs,created_at,timestamptz,Yes,DEFAULT now(),作成日時
+suite_docs,updated_at,timestamptz,Yes,DEFAULT now(),更新日時

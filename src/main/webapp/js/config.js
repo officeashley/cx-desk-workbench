@@ -1,2 +1,2 @@
-// Local fallback; scripts/build.mjs writes configuration to dist/js/config.js.
-export const config=Object.freeze({supabaseUrl:'',supabaseKey:'',aiEnabled:false});
+/* Placeholder for local runs without a build. `npm run build` overwrites dist/js/config.js from environment variables. */
+window.SUITE_CONFIG = Object.freeze({supabaseUrl: '', supabaseKey: '', aiMode: 'off'});

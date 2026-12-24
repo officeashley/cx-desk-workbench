@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="/js/config.js"></script>
+<script src="/js/services/platform.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WFMプランナー</title>
+<meta name="claude:search" content="コールセンター向けのWFM（要員計画）ツール。電話・チャット・発信の実績データから必要人数を出し、スキル・成熟度・希望休を考慮してシフト表を自動で組み、月間の収支も試算する。日本語と英語に切り替えられる。WFM planner for contact centers with Erlang C staffing, automatic scheduling and P&amp;L.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#0a0c10;--surface:#11141b;--surface2:#161a23;--ink:#e8ebf2;--muted:#8b93a7;--line:#232835;--soft:#181c26;
+  --accent:#5b8cff;--accent-ink:#ffffff;--short:#ff6b6b;--over:#38c98b;--amber:#f2b14c;--req:#2c3342;
+  --l0:#b8651c;--l1:#9a7d10;--l2:#3e5cd4;--l3:#6c48c4;--bar-ink:#f5f7fb;
+  --sme:#1d8f7b;--sme-ink:#f2fffb;--ld:#94a4bc;--ld-ink:#111723;--sv-bar:#d0d8e5;--sv-ink:#111723;
+  --q0:#3f63d6;--q1:#b9467a;--q2:#3f8f35;--q3:#a8661a;--q4:#6a4fc0;
+  --glow:rgba(91,140,255,.09);--shadow:0 10px 30px rgba(0,0,0,.28);
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+input,select,button,textarea{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:radial-gradient(1100px 520px at 8% -12%,var(--glow),transparent 62%) no-repeat,var(--bg);color:var(--ink);scrollbar-color:#2b3242 transparent;font-family:"IBM Plex Sans JP","Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1560px;margin:0 auto;padding:22px 24px 56px}
+.top{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+h1{font-size:28px;font-weight:700;margin:0;letter-spacing:.005em;line-height:1.2}
+.eyebrow{font-size:12px;color:var(--muted);margin-bottom:4px}
+.ttl p{margin:6px 0 0;color:var(--muted);font-size:14px;max-width:32em}
+#langsw{margin-top:10px}
+#langsw .seg button{padding:4px 10px;font-size:12.5px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;flex:1 1 760px;max-width:1060px}
+.kpi{background:linear-gradient(180deg,var(--surface2),var(--surface));border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.k-l{font-size:12px;color:var(--muted)}
+.k-v{font-size:26px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-v.sm{font-size:16px;line-height:1.5;white-space:normal;padding:2px 0}
+.k-s{font-size:12px;color:var(--muted)}
+.kpi.bad .k-v{color:var(--short)}.kpi.mid .k-v{color:var(--amber)}.kpi.good .k-v{color:var(--over)}
+.layout{display:grid;grid-template-columns:400px minmax(0,1fr);gap:20px;align-items:start}
+.settings{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.set-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;background:var(--soft);font-size:12px;color:var(--muted)}
+.set-top .btn{white-space:nowrap;flex:0 0 auto}
+.sec{border-top:1px solid var(--line)}
+.sec summary{list-style:none;cursor:pointer;padding:13px 16px;display:grid;grid-template-columns:1fr auto;column-gap:10px}
+.sec summary::-webkit-details-marker{display:none}
+.sec-t{font-weight:700;font-size:15px}
+.sec-s{font-size:12px;color:var(--muted);grid-column:1}
+.sec-x{grid-row:1/span 2;grid-column:2;align-self:center;color:var(--muted);font-size:18px;line-height:1;transition:transform .2s}
+.sec[open] .sec-x{transform:rotate(45deg)}
+.sec-b{padding:2px 16px 18px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.nf{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);min-width:0}
+.nf-i{display:flex;align-items:center;gap:6px}
+input[type=number],input[type=text],input[type=date],select,textarea{font:inherit;font-size:14px;color:var(--ink);background:#0c0f15;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.nf select{max-width:100%}
+.unit{font-size:12px;color:var(--muted);white-space:nowrap}
+.sub-l{font-size:12.5px;font-weight:700;color:var(--ink);margin:16px 0 6px}
+.dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow label{display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--muted);gap:3px}
+.dow input{text-align:center;padding:6px 0;font-size:13px}
+.wave-svg{width:100%;height:auto;display:block;touch-action:none;cursor:ns-resize;user-select:none}
+.wave-bar{fill:var(--accent);fill-opacity:.85}
+.wave-hit{fill:transparent}
+.wave-l{fill:var(--muted);font-size:11px;text-anchor:middle}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.help{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.65}
+.seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.seg button{font:inherit;font-size:13px;border:none;background:transparent;color:var(--ink);padding:5px 11px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 0 0 1px var(--line);font-weight:700}
+.seg button:disabled{color:var(--muted);opacity:.5;cursor:not-allowed}
+.btn{font:inherit;font-size:13.5px;font-weight:700;padding:7px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:#3a4256;background:var(--surface2)}
+.btn.primary:hover{background:#6f9aff;border-color:#6f9aff}
+.btn.ghost{background:transparent}
+.btn.small{font-size:12.5px;padding:5px 10px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.qcard{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.qhead .btn{white-space:nowrap;flex:0 0 auto}
+.src{font-size:12px;padding:8px 10px;border-radius:10px;background:var(--soft);margin-top:8px}
+.results{min-width:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+.tab{font:inherit;font-size:14.5px;font-weight:600;padding:10px 14px;border:none;background:transparent;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.jump{display:none;margin-inline-start:auto;align-self:center;white-space:nowrap;flex:0 0 auto}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:16px;box-shadow:var(--shadow)}
+.panel h3{margin:0 0 2px;font-size:16px}
+.cap{margin:0 0 12px;font-size:13px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hm{fill:var(--accent)}.hm-bg{fill:var(--soft)}
+.hm-t{font-size:11.5px;text-anchor:middle;fill:var(--ink);font-variant-numeric:tabular-nums}
+.hm-t.hi{fill:#ffffff}
+.ax{font-size:11px;fill:var(--muted)}.ax-m{text-anchor:middle}.ax-e{text-anchor:end}
+table.data{width:100%;border-collapse:collapse;font-size:13.5px}
+.data th{font-weight:500;color:var(--muted);text-align:end;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.data th:first-child,.data td:first-child{text-align:start}
+.data td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.data tr.sum td{font-weight:700;border-bottom:none}
+.data tr.inner td:first-child{padding-inline-start:26px;color:var(--muted)}
+.neg{color:var(--short);font-weight:700}.pos{color:var(--over);font-weight:700}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.c-0{background:var(--l0)}.c-1{background:var(--l1)}.c-2{background:var(--l2)}.c-3{background:var(--l3)}.c-sme{background:var(--sme)}.c-ld{background:var(--ld)}.c-sv{background:var(--sv-bar)}
+.cq-0{background:var(--q0)}.cq-1{background:var(--q1)}.cq-2{background:var(--q2)}.cq-3{background:var(--q3)}.cq-4{background:var(--q4)}
+.req{fill:var(--req)}
+.cov{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+.shortm{fill:var(--short)}
+.grid-l{stroke:var(--line);stroke-width:1}
+.b-0{fill:var(--l0)}.b-1{fill:var(--l1)}.b-2{fill:var(--l2)}.b-3{fill:var(--l3)}.b-sme{fill:var(--sme)}.b-ld{fill:var(--ld)}.b-sv{fill:var(--sv-bar)}
+.bq-0{fill:var(--q0)}.bq-1{fill:var(--q1)}.bq-2{fill:var(--q2)}.bq-3{fill:var(--q3)}.bq-4{fill:var(--q4)}
+.bar-t{font-size:10.5px;fill:var(--bar-ink);font-variant-numeric:tabular-nums}
+.bar-t.sme{fill:var(--sme-ink)}.bar-t.ld{fill:var(--ld-ink)}.bar-t.sv{fill:var(--sv-ink)}
+.brk{fill:var(--surface);fill-opacity:.82}
+.otm{fill:none;stroke:var(--short);stroke-width:2;stroke-dasharray:3 2}
+.g-lab{font-size:11.5px;fill:var(--ink)}.g-lab2{font-size:10.5px;fill:var(--muted)}
+.sv-n{font-size:10.5px;text-anchor:middle;fill:var(--muted);font-variant-numeric:tabular-nums}
+.sv-n.mid{fill:var(--amber);font-weight:700}.sv-n.bad{fill:var(--short);font-weight:700}
+.stat{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12.5px;color:var(--muted);margin:12px 0 10px}
+.stat b{display:block;color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
+.stat b.bad{color:var(--short)}.stat b.mid{color:var(--amber)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin:4px 0 8px}
+.lg{display:inline-block;width:14px;height:10px;border-radius:2px;margin-inline-end:5px;vertical-align:-1px}
+.roster{width:100%;border-collapse:collapse;font-size:12.5px}
+.roster th{font-weight:500;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.roster th:first-child{text-align:start}
+.roster td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.roster td:first-child{text-align:start}
+.roster td.off{color:var(--muted)}
+.roster td.req-off{color:var(--accent);font-weight:700}
+.roster td .ot{color:var(--short);font-weight:700;margin-inline-start:4px}
+.roster tr.idle td{color:var(--muted)}
+.mini{display:inline-block;height:8px;border-radius:99px;background:var(--accent);vertical-align:middle;margin-inline-start:8px;opacity:.8}
+.mini.cost{background:var(--short)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.note{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.7}
+.hint{font-size:13.5px;margin:6px 0 0;line-height:1.7}
+.hint::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:8px;vertical-align:1px;background:var(--muted)}
+.hint.warn::before{background:var(--short)}.hint.ok::before{background:var(--over)}.hint.mid::before{background:var(--amber)}
+.sens-b{fill:var(--req)}.sens-b.cur{fill:var(--accent)}
+.sens-v{font-size:11.5px;text-anchor:middle;fill:var(--ink);font-weight:700}
+.sens-p{font-size:11px;text-anchor:middle;font-weight:700}
+.sens-p.pos{fill:var(--over)}.sens-p.neg{fill:var(--short)}
+.pill{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;color:var(--bar-ink);white-space:nowrap}
+.pill.p-0{background:var(--l0)}.pill.p-1{background:var(--l1)}.pill.p-2{background:var(--l2)}.pill.p-3{background:var(--l3)}.pill.p-sme{background:var(--sme);color:var(--sme-ink)}
+.cand{font-size:11px;color:var(--over);font-weight:700;margin-inline-start:6px;white-space:nowrap}
+.mt{width:100%;border-collapse:collapse;font-size:13px;min-width:1080px}
+.mt th{font-weight:500;color:var(--muted);text-align:start;padding:6px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mt td{padding:4px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mt input[type=number],.mt input[type=text],.mt select{padding:5px 6px;font-size:13px}
+.mt input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.mt input::-webkit-inner-spin-button,.mt input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.mt td.num{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt .del{border:none;background:transparent;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px;border-radius:6px}
+.mt .del:hover{color:var(--short);background:var(--soft)}
+.mt input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.sk{display:flex;gap:4px;flex-wrap:nowrap}
+.sk button{font:inherit;font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.sk button[aria-pressed="true"]{color:var(--bar-ink);border-color:transparent}
+.sk button.q0[aria-pressed="true"]{background:var(--q0)}.sk button.q1[aria-pressed="true"]{background:var(--q1)}.sk button.q2[aria-pressed="true"]{background:var(--q2)}.sk button.q3[aria-pressed="true"]{background:var(--q3)}.sk button.q4[aria-pressed="true"]{background:var(--q4)}
+.whatif{display:grid;grid-template-columns:auto repeat(3,minmax(0,170px));gap:10px 14px;align-items:end;background:var(--soft);border-radius:12px;padding:12px 14px}
+.whatif b{font-size:13.5px;align-self:center}
+.bandrow{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.bandchip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12.5px;color:var(--muted)}
+.bandchip b{font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--muted);font-size:13.5px;transition:border-color .2s,background .2s}
+.drop.on{border-color:var(--accent);background:var(--soft)}
+.drop label.btn{display:inline-block;margin-top:8px}
+.drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.prev{width:100%;border-collapse:collapse;font-size:12px}
+.prev th,.prev td{border:1px solid var(--line);padding:4px 6px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.prev th{background:var(--soft);font-weight:500;color:var(--muted)}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;margin-top:12px}
+pre.tpl{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:12px;overflow-x:auto;margin:8px 0 0;line-height:1.6}
+.okmsg{color:var(--over);font-weight:700}
+.errmsg{color:var(--short);font-weight:700}
+
+/* ===== app shell ===== */
+.appbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 24px;background:rgba(10,12,16,.84);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;white-space:nowrap;color:var(--ink);text-decoration:none}
+.brand svg{width:30px;height:30px;flex:none}
+.brand small{display:block;font-size:11px;color:var(--muted);font-weight:500;line-height:1.2}
+.appbar .sp{flex:1}
+.wsbtn{display:flex;align-items:center;gap:9px;max-width:380px;min-width:0;font:inherit;font-size:13.5px;font-weight:600;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.wsbtn:hover{border-color:#3a4256}
+.wsbtn img{height:20px;max-width:64px;object-fit:contain;border-radius:3px;flex:none}
+.wsbtn .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsbtn .cv{color:var(--muted);flex:none}
+.ava{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--accent);color:#fff;font-size:12px;font-weight:700;flex:none}
+.iconbtn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:inherit;font-weight:700;cursor:pointer;flex:none}
+.iconbtn:hover{color:var(--ink);border-color:#3a4256}
+#langsw .seg button{padding:4px 10px;font-size:12.5px}
+.top .ttl{min-width:0}
+body.wide .layout{grid-template-columns:minmax(0,1fr)}
+body.wide .settings{display:none}
+body.wide .top .kpis{display:none}
+/* ===== centers ===== */
+.wsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.wscard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface2);display:grid;gap:10px}
+.wscard.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.wscard .t{display:flex;align-items:center;gap:10px;min-width:0}
+.wscard .t img{height:28px;max-width:80px;object-fit:contain}
+.wscard .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wscard .t small{display:block;color:var(--muted);font-size:12px}
+.wscard .acts{display:flex;flex-wrap:wrap;gap:6px}
+.logo-prev{display:flex;align-items:center;gap:10px;min-height:44px}
+.logo-prev img{max-height:44px;max-width:180px;background:#fff;border-radius:6px;padding:4px}
+.cmp td.best{color:var(--over);font-weight:700}
+.cmp th{text-align:end}
+/* ===== analysis ===== */
+.chart{width:100%;height:auto;display:block}
+.c-bar{fill:#2d3a57}.c-bar.we{fill:#24304a}
+.c-ma{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
+.c-fc{fill:none;stroke:var(--amber);stroke-width:2;stroke-dasharray:5 4}
+.c-fcz{fill:rgba(242,177,76,.07)}
+.c-grid{stroke:var(--line);stroke-width:1}
+.c-l{font-size:11px;fill:var(--muted)}
+.c-wd{fill:var(--accent);fill-opacity:.85}.c-we{fill:var(--amber);fill-opacity:.85}
+.c-v{font-size:11px;fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}
+.c-ln1{fill:none;stroke:var(--accent);stroke-width:2}.c-ln2{fill:none;stroke:var(--amber);stroke-width:2}
+.empty{text-align:center;padding:34px 18px}
+.empty h3{font-size:18px}
+.empty p{color:var(--muted);max-width:560px;margin:8px auto 16px}
+/* ===== report ===== */
+.rep-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.rep-tools .note{margin:0}
+.doc{--bg:#ffffff;--surface:#ffffff;--surface2:#f7f8fa;--ink:#141a26;--muted:#5b6476;--line:#e3e6ec;--soft:#f3f5f8;--accent:#2f5bea;--accent-ink:#ffffff;--short:#c93b3b;--over:#1d8a57;--amber:#a86200;--req:#d5dae3;
+  --l0:#f6ad66;--l1:#ecd060;--l2:#93acf5;--l3:#b79deb;--bar-ink:#1b2433;--sme:#5ccab6;--sme-ink:#10302b;--ld:#66758f;--ld-ink:#ffffff;--sv-bar:#33405a;--sv-ink:#ffffff;
+  --q0:#7ea2ff;--q1:#f08fb8;--q2:#8fd17d;--q3:#f2b35b;--q4:#b49bf0;--shadow:none;
+  color-scheme:light;background:#fff;color:var(--ink);max-width:960px;margin:0 auto;padding:44px 48px;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.45);font-size:14px}
+.doc .hm-t.hi{fill:#fff}
+.doc-h{display:flex;align-items:center;gap:22px;border-bottom:3px solid var(--ink);padding-bottom:18px;margin-bottom:22px}
+.doc-logo{max-height:56px;max-width:200px;object-fit:contain}
+.doc-k{font-size:12.5px;color:var(--accent);font-weight:700}
+.doc h1{font-size:28px;margin:4px 0 6px}
+.doc-m{font-size:13px;color:var(--muted)}
+.doc h2{font-size:18px;margin:30px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.doc .panel{border:none;box-shadow:none;padding:0;margin:26px 0 0;background:transparent}
+.doc .panel h3{font-size:18px;margin:0 0 4px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.doc .kpis{grid-template-columns:repeat(5,minmax(0,1fr));max-width:none}
+.doc .kpi{background:var(--surface2);box-shadow:none}
+.doc .scroll-x{overflow:visible}
+.doc svg{max-width:100%;height:auto}
+.doc table.data{font-size:12.5px}
+.doc .roster{font-size:10.5px}
+.doc .roster td,.doc .roster th{padding:3px 4px}
+.doc-f{margin-top:34px;padding-top:10px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:10px}
+.pb{break-before:page}
+body.export{background:#e9ecf1;padding:24px}
+body.export .doc{box-shadow:0 8px 30px rgba(0,0,0,.12)}
+/* ===== dialog ===== */
+dialog.dlg{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:22px 24px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 40px);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+dialog.dlg::backdrop{background:rgba(0,0,0,.6)}
+dialog.dlg h2{margin:0 0 4px;font-size:20px}
+dialog.dlg p,dialog.dlg li{font-size:13.5px;color:var(--muted);line-height:1.7}
+dialog.dlg b{color:var(--ink)}
+@media (max-width:720px){.appbar{padding:8px 12px;gap:8px}.brand small{display:none}.wsbtn{max-width:56vw}.doc{padding:24px 18px}.doc .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.doc-h{flex-direction:column;align-items:flex-start}}
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{background:#fff!important}
+  .appbar,.top,.settings,.tabs,.rep-tools,dialog{display:none!important}
+  .wrap{padding:0!important;max-width:none}.layout{display:block!important}
+  .doc{box-shadow:none!important;margin:0!important;max-width:none!important;padding:0!important;border-radius:0}
+  body.export{padding:0}
+  .doc .panel,.doc .kpis,.doc tr,.doc svg{break-inside:avoid}
+}
+@media (max-width:1180px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1080px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .results{order:1}.settings{order:2}
+  .jump{display:inline-block}
+  .two{grid-template-columns:1fr}
+  .whatif{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .whatif b{grid-column:1/-1}
+}
+@media (max-width:620px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wrap{padding:16px 12px 40px}
+  h1{font-size:24px}
+  .k-v{font-size:21px}
+  .panel{padding:14px 14px}
+  .whatif{grid-template-columns:1fr 1fr}
+}
+.bkbtn{display:inline-flex;align-items:center;gap:6px}
+.bkbtn svg{width:15px;height:15px;flex:none}
+@media screen and (max-width:720px){.bkbtn .t{display:none}.bkbtn{padding-left:9px;padding-right:9px}}
+.bk-sec{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--surface2)}
+.bk-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px;margin-bottom:10px}
+.bk-i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:rgba(91,140,255,.16);color:#8eb0ff;font-size:14px}
+.bk-prev:empty{display:none}
+.bk-prev{margin-top:10px}
+.bk-list{margin:0;padding-inline-start:18px;font-size:13px;line-height:1.7}
+.btn.danger,.btn.danger:hover{border-color:var(--short);color:#fff;background:var(--short)}
+#bkDlg{width:min(720px,calc(100vw - 24px))}
+#bkDlg h2{margin:0 0 12px;font-size:20px}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="#need" aria-label="WFM Planner">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#5b8cff"/><rect x="7" y="16" width="3.6" height="9" rx="1.2" fill="#fff" opacity=".55"/><rect x="12.4" y="11" width="3.6" height="14" rx="1.2" fill="#fff" opacity=".8"/><rect x="17.8" y="7" width="3.6" height="18" rx="1.2" fill="#fff"/><rect x="23.2" y="13" width="3.6" height="12" rx="1.2" fill="#fff" opacity=".7"/></svg>
+    <span>WFM Planner<small id="brandSub">Workforce management</small></span>
+  </a>
+  <button type="button" class="wsbtn" id="wsBtn" aria-haspopup="true"></button>
+  <span class="sp"></span>
+  <div id="langsw"></div>
+  <button type="button" class="btn small bkbtn" id="bkBtn" aria-label="バックアップ（JSON）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9m0 0L6.5 8.5M10 12l3.5-3.5"/><path d="M3.5 13.5v2A1.5 1.5 0 005 17h10a1.5 1.5 0 001.5-1.5v-2"/></svg><span class="t">バックアップ</span></button>
+  <button type="button" class="btn small" id="repBtn">レポート</button>
+  <button type="button" class="iconbtn" id="aboutBtn" aria-label="About">?</button>
+</header>
+<div class="wrap">
+  <header class="top">
+    <div class="ttl">
+      <div class="eyebrow" id="appEyebrow"></div>
+      <h1 id="appTitle">WFMプランナー</h1>
+      <p id="appSub"></p>
+    </div>
+    <div class="kpis" id="kpis"></div>
+  </header>
+  <div class="layout">
+    <aside class="settings" id="settings" aria-label="設定"></aside>
+    <section class="results">
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div id="view"></div>
+    </section>
+  </div>
+</div>
+<dialog class="dlg" id="aboutDlg" aria-labelledby="aboutT"><div id="aboutBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button type="button" class="btn small" id="aboutClose">OK</button></div></dialog>
+<dialog class="dlg" id="bkDlg" aria-labelledby="bkT"><h2 id="bkT">バックアップ（JSON）</h2><div id="bkBody"></div><div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn small" id="bkClose">閉じる</button></div></dialog>
+<script>
+(function(){
+'use strict';
+/* ================= helpers ================= */
+const NS='http://www.w3.org/2000/svg';
+const $=q=>document.querySelector(q);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function add(e,c){if(c==null||c===false)return;if(Array.isArray(c)){c.forEach(x=>add(e,x));return;}e.append(c.nodeType?c:tr(String(c)));}
+let LANG=(()=>{try{const v=localStorage.getItem('wfm-lang');if(v==='ja'||v==='en')return v;}catch(e){}return /^ja/i.test(navigator.language||'')?'ja':'en';})();
+const LG=(ja,en)=>LANG==='en'?en:ja;
+const JPRE=/[\u3040-\u30ff\u3400-\u9fff\uff01-\uff5e]/;
+const TRA={'aria-label':1,title:1,placeholder:1};
+function tr(x){if(LANG!=='en'||typeof x!=='string'||!JPRE.test(x))return x;const v=EN[x];if(v!=null)return v;for(const p of ENP){if(p[0].test(x))return x.replace(p[0],p[1]);}return x;}
+const EN={
+'育成中':'Developing','一人前':'Proficient','ベテラン':'Veteran',
+'電話':'Phone','チャット':'Chat','発信':'Outbound','リーダー':'Leader',
+'午前ピーク':'Morning peak','2山':'Two peaks','夕方ピーク':'Evening peak','フラット':'Flat',
+'受付時間がセンターの営業時間と重なっていません。':'The queue hours do not overlap with the center’s opening hours.',
+'編集するキュー':'Queue to edit','キュー':'Queues','＋ キュー':'+ Queue','キュー名':'Queue name','削除':'Delete','種類':'Type',
+'電話（受電）':'Phone (inbound)','発信（アウトバウンド）':'Outbound calls','受付開始':'Opens','受付終了':'Closes',
+'1件あたりの処理時間（不在含む）':'Handling time per attempt (incl. no answer)','AHT（平均処理時間）':'AHT (average handling time)',
+'秒':'sec','目標稼働率':'Target occupancy','最大稼働率':'Max occupancy','サービスレベル目標':'Service level target','…を何秒以内に':'…answered within (sec)',
+'同時対応数':'Concurrent chats','件':'contacts','最低配置（受付中）':'Minimum staff (while open)','人':'people',
+'1件あたりの単価（発信）':'Price per contact (outbound)','1件あたりの単価':'Price per contact','円':'JPY',
+'実績データを使用中':'Using historical data','実績に対する倍率':'Multiplier on actuals','倍':'×','モデルの入力に戻す':'Back to model inputs',
+'平日の発信件数（1日）':'Weekday outbound attempts (per day)','平日の基準件数（1日）':'Weekday base volume (per day)','実績データに戻す':'Back to historical data',
+'時間帯の波（棒をドラッグ）':'Intraday pattern (drag the bars)','曜日係数（0で休み）':'Day-of-week factors (0 = closed)',
+'チャットは「同時対応数」ぶんの窓口を1人が持つとして、必要な窓口数をErlang Cで出し、同時対応数で割って人数にします。AHTは同時対応しているときの1件の対応時間を入れてください。':'For chat, each agent handles as many sessions as the “concurrent chats” setting. Erlang C gives the number of sessions needed, which is divided by concurrency to get agents. Enter AHT as the handling time of one chat while handling several at once.',
+'発信は待ち行列ではないので、「件数×処理時間÷目標稼働率」を必要量にします。時間帯の波で、発信する時間を指定します。':'Outbound is not a queue, so the workload is “attempts × handling time ÷ target occupancy”. Use the intraday pattern to set when calls are made.',
+'電話はErlang Cで、サービスレベル目標を満たす人数を出します。':'For phone, Erlang C gives the number of agents that meets the service level target.',
+'入力内容はこのブラウザだけに保存されます':'Your inputs are saved in this browser only','バックアップ':'Backup','設定を初期値に戻す':'Reset settings',
+'営業開始':'Center opens','営業終了':'Center closes','需要（キュー別）':'Demand (by queue)','電話・チャット・発信の件数・時間帯・目標':'Volume, intraday pattern and targets for phone, chat and outbound',
+'繁閑の時期':'Season','通常期':'Normal','繁忙期':'Peak season','閑散期':'Low season',
+'実績のCSVは「データ取り込み」タブから入れられます。取り込んだキューは、曜日×30分ごとの実績平均がそのまま需要になります。':'You can load historical CSV data from the “Data import” tab. For imported queues, the average volume per weekday × 30 minutes becomes the demand.',
+'シュリンケージ':'Shrinkage','会議・研修・欠勤の見込み':'Meetings, training and expected absence','その他のシュリンケージ':'Other shrinkage','欠勤・休暇率':'Absence rate',
+'休憩はシフトに組み込むので、シュリンケージには会議・研修・コーチングなどを入れます。欠勤率は、休む人を見込んで多めに配置するために使います。':'Breaks are built into the shifts, so use shrinkage for meetings, training, coaching and similar. The absence rate adds extra staff to cover people who will be absent.',
+'成熟度の基準':'Proficiency standards','基準AHT・FCR、NEWBIEの判定、時給':'Standard AHT and FCR, NEWBIE threshold, hourly wages',
+'基準AHT（一人前）':'Standard AHT (proficient)','基準FCR（一人前）':'Standard FCR (proficient)','未解決が再入電になる割合':'Share of unresolved contacts that call back',
+'NEWBIE（勤続が何か月未満）':'NEWBIE (tenure under … months)','か月':'months','育成中（勤続が何か月未満）':'Developing (tenure under … months)',
+'生産性＝基準の実質AHT÷その人の実質AHT。実質AHT＝AHT×(1＋(1−FCR)×再入電の割合)。生産性0.85未満は育成中、1.10以上はベテランに区分します。':'Productivity = standard effective AHT ÷ the person’s effective AHT. Effective AHT = AHT × (1 + (1 − FCR) × callback share). Below 0.85 counts as Developing; 1.10 or higher counts as Veteran.',
+'成熟度ごとの時給（個別の時給を入れた人はそちらを優先）':'Hourly wage by proficiency (an individual wage, if entered, takes priority)',
+'勤務・残業・有給':'Shifts, overtime and paid leave','勤務の型、残業で穴を埋める、割増率、有給':'Shift patterns, filling gaps with overtime, premium rates, paid leave',
+'FTの勤務時間':'FT shift length','FTの週の出勤日数':'FT days per week','PTの勤務時間':'PT shift length','PTの週の出勤日数（上限）':'PT days per week (max)',
+'日':'days','残業':'Overtime','足りない時間帯を、シフトの前後の残業で埋める':'Fill understaffed slots with overtime before or after shifts',
+'1日の残業上限':'Max overtime per day','1人あたり週の残業上限':'Max overtime per person per week','時間':'hours','時間外の割増率':'Overtime premium','深夜（22時〜5時）の割増率':'Night premium (22:00–5:00)',
+'有給休暇':'Paid leave','FTの年間取得日数':'FT days taken per year','PTの年間取得日数':'PT days taken per year',
+'6時間を超える勤務には休憩1時間を自動で入れます。残業で6時間を超えるPTは延長しません（休憩が必要になるため）。割増は、1日8時間・週40時間を超えた分と、22時以降の分に付けます。月60時間超の50%は、週の上限を10時間以下にしておけば通常かかりません。36協定の上限（月45時間）にも注意してください。':'Shifts longer than 6 hours get a 1-hour break automatically. PT shifts are not extended past 6 hours with overtime (a break would be required). Premiums apply to hours over 8 per day or 40 per week, and to hours after 22:00. The 50% rate for over 60 hours a month normally does not apply if the weekly cap is 10 hours or less. Also keep within the Article 36 agreement limit (45 hours a month).',
+'SME（サポートメンバー）':'SME (support member)','NEWBIEとの比率・受電割合・候補の条件':'Ratio to NEWBIEs, share of calls taken, candidate criteria',
+'SME1人が見るNEWBIE（目標）':'NEWBIEs per SME (target)','SME1人が見るNEWBIE（上限）':'NEWBIEs per SME (max)','NEWBIEがいる時間の受電割合':'Share of time on calls while NEWBIEs are in',
+'SME手当（時給に上乗せ）':'SME allowance (added to hourly wage)','SME候補の条件':'SME candidate criteria','勤続':'Tenure','か月以上':'months or more','%以上':'% or more','基準AHT以下':'At or below standard AHT',
+'リーダー・SV':'Leaders and SVs','比率・最低配置・在籍人数・時給':'Ratios, minimum staffing, headcount, wages',
+'リーダー1人が見るエージェント':'Agents per leader','最低配置（常時）':'Minimum on duty (always)','在籍リーダー':'Leaders on staff','時給':'Hourly wage',
+'比率の基準':'Ratio based on','エージェント数':'Agents','リーダー数':'Leaders','SV1人が見るリーダー':'Leaders per SV','SV1人が見るエージェント':'Agents per SV','SV比率の基準':'SV ratio basis','在籍SV':'SVs on staff',
+'間接スタッフ（QA・トレーナー・WFMなど）':'Indirect staff (QA, trainers, WFM, etc.)','エージェント何人に1人':'One per … agents','1人あたりの月額':'Monthly cost per person',
+'収益とコスト':'Revenue and cost','課金方式・単価・固定費':'Billing model, prices, fixed costs','課金方式':'Billing model','稼働時間で課金':'Bill by agent hours','件数で課金':'Bill by contacts',
+'法定福利費率':'Statutory benefits rate','月額固定費（家賃・システム等）':'Monthly fixed costs (rent, systems, etc.)','エージェント稼働1時間あたりの単価':'Price per agent working hour',
+'件数課金の単価は、キューごとに「需要（キュー別）」で設定します。':'Set the per-contact price for each queue under “Demand (by queue)”.',
+'SME不在':'No SME','受電・チャットの加重平均':'Weighted average of phone and chat','必要なエージェント（在籍）':'Agents needed (headcount)','必要なSME・リーダー・SV':'SMEs, leaders and SVs needed',
+'SME1人あたりのNEWBIE（最大）':'NEWBIEs per SME (max)','予測サービスレベル（受電）':'Forecast service level (inbound)','月間の営業利益':'Monthly operating profit',
+'必要人数':'Required staff','シフト表':'Schedule','メンバー':'Members','データ取り込み':'Data import','需要の分析':'Demand analysis','収支':'P&L','設定を変える ↓':'Change settings ↓',
+'保存しました':'Saved','保存できませんでした':'Could not save',
+'曜日×時間帯の必要人数':'Required staff by day and time','合計':'Total','表示するキュー':'Queue to show','曜日と時間帯ごとの必要人数':'Required staff by day and time slot','休業':'Closed',
+'必要人数をCSVで保存':'Save required staff as CSV','日付':'Date','曜日':'Day','時間帯':'Time slot','必要人数（合計・実人数）':'Required staff (total, headcount)','必要SME':'SMEs needed','必要リーダー':'Leaders needed','必要SV':'SVs needed',
+'必要人数のまとめ':'Staffing summary','いまの在籍の構成（FT・PT比、成熟度）のまま運営した場合の理論値。':'Theoretical values if you keep the current staff mix (FT/PT ratio and proficiency).',
+'エージェント（SME含む）':'Agents (incl. SMEs)','保有者が不足':'Not enough skilled staff','うちSME':'of which SMEs','間接スタッフ':'Indirect staff',
+'役割':'Role','必要FTE':'FTE needed','必要な在籍':'Headcount needed','いまの在籍':'Current headcount','過不足':'Gap',
+'成熟度別の内訳':'Breakdown by proficiency','「一人前換算の時給」は、時給÷生産性。安い時給でも生産性が低いと、成果1単位あたりのコストは高くなります。':'“Wage per proficient-equivalent” = hourly wage ÷ productivity. A low wage with low productivity can still mean a higher cost per unit of output.',
+'成熟度':'Proficiency','人数':'People','平均AHT':'Avg AHT','平均FCR':'Avg FCR','平均生産性':'Avg productivity','一人前換算の時給':'Wage per proficient-equivalent',
+'サービスレベル目標を変えると':'If you change the service level target','電話・チャットの目標をそろえて変えた場合の、必要エージェント数と月間の営業利益（必要人数ぴったりで組めた場合の概算）。':'Agents needed and monthly operating profit when the phone and chat targets change together (estimate assuming the schedule exactly matches requirements).',
+'サービスレベル目標と必要人数・利益':'Service level target vs. staff needed and profit','下段：月間の営業利益':'Bottom row: monthly operating profit',
+'対象週':'Target week','この週の日付で、希望休（日付指定）を反映します。':'Day-off requests with specific dates are applied using this week’s dates.','対象週の開始日':'Start date of target week',
+'営業日がありません':'No open days','どのキューにも需要がありません。':'None of the queues has any demand.','改善のヒント':'Improvement tips',
+'NEWBIEがいないので、SMEはすべての時間帯で通常どおり受電しています。':'There are no NEWBIEs, so SMEs take calls as usual in every time slot.',
+'すべての時間帯で目標内です。':'Within target in every time slot.','リーダーとSVは、すべての時間帯で比率どおりに配置できています。':'Leaders and SVs are staffed to ratio in every time slot.',
+'日別のシフト':'Daily schedule','配置（青い線）が必要（灰色の棒）を上回っていればOK。キューごとの行は、その時間帯のサービスレベル（発信は達成率）です。':'It is OK when staffed (blue line) is above required (gray bars). Each queue row shows the service level for that slot (completion rate for outbound).',
+'色分け':'Color by','担当キュー':'Assigned queue','出勤':'On duty','エージェント':'Agents','必要（一人前換算）':'Required (proficient-equivalent)','配置（一人前換算）':'Staffed (proficient-equivalent)',
+'必要人数と配置、個人別のシフト':'Required vs. staffed, and individual shifts','人数（合計）':'People (total)','リーダー 配置/必要':'Leaders staffed/needed','SV 配置/必要':'SVs staffed/needed',
+'「担当キュー」で色分けすると、複数スキルの人がどの時間にどのキューへ回っているかが見えます。点線の枠は残業を含むシフト。「NEWBIE÷SME」は黄色が目標超え、赤が上限超え、×はSME不在。':'Color by “Assigned queue” to see which queue multi-skilled people cover at each time. Dashed outlines are shifts that include overtime. In “NEWBIE÷SME”, yellow means over target, red means over the maximum, and × means no SME.',
+'週間シフト表':'Weekly schedule','FTは契約日数どおり、PTは足りない時間帯にだけ入れています。青字は希望休、赤字は残業。':'FT staff work their contracted days; PT staff are added only where coverage is short. Blue = requested day off, red = overtime.',
+'希望休':'Day off (req.)','休':'Off','割当なし':'Not scheduled','週の勤務':'Week total','シフト表をCSVで保存':'Save schedule as CSV',
+'名前':'Name','契約':'Contract','スキル':'Skills','週の勤務時間':'Weekly hours','うち残業':'of which overtime',
+'成熟度のまとめ':'Proficiency summary','勤続・AHT・FCRから、一人ひとりの成熟度と生産性を出し、シフトに反映しています。生産性は「基準AHT・基準FCRの一人前」を1.00とした値です。':'Each person’s proficiency and productivity come from tenure, AHT and FCR, and feed into the schedule. Productivity is relative to a proficient agent at the standard AHT and FCR (= 1.00).',
+'試算：NEWBIEが増えたら':'What if: more NEWBIEs','追加するNEWBIE':'NEWBIEs to add','そのAHT':'Their AHT','そのFCR':'Their FCR',
+'メンバー一覧':'Member list','入力すると、すぐにシフトへ反映されます。スキルは押して切り替え。希望休は「水」のような曜日（毎週）か「11/12」のような日付で入れます。':'Changes apply to the schedule right away. Tap a skill to toggle it. Enter days off as a weekday such as “Wed” (every week) or a date such as “11/12”.',
+'＋ メンバーを追加':'+ Add member','SME候補をSMEにする':'Make SME candidates SMEs','CSVから取り込む':'Import from CSV','サンプルに戻す':'Restore sample','CSVで保存':'Save as CSV',
+'勤続（か月）':'Tenure (months)','AHT（秒）':'AHT (sec)','FCR（%）':'FCR (%)','時給（任意）':'Wage (optional)','生産性':'Productivity','SME候補':'SME candidate','標準':'Default',
+'（空欄）':'(blank)','ファイルを選ぶ':'Choose file',
+'ファイルはブラウザの中だけで読み込み、集計結果（曜日×30分の平均）とメンバー情報だけをこの端末に保存します。どこにも送信しません。':'Files are read only inside your browser. Only the aggregated results (averages per weekday × 30 minutes) and member data are saved on this device. Nothing is sent anywhere.',
+'バックアップと復元（JSON）':'Backup and restore (JSON)','設定・キュー（取り込んだ実績の集計を含む）・メンバー・対象週を1つのJSONファイルに保存します。別のブラウザや、切り出したHTML版でもそのまま復元できます。':'Saves settings, queues (including imported historical aggregates), members and the target week in one JSON file. You can restore it in another browser or in the standalone HTML version.',
+'JSONでバックアップ':'Back up as JSON','バックアップから復元する':'Restore from backup','バックアップのJSONをここにドラッグするか、':'Drag a backup JSON here, or ',
+'ファイルを読めませんでした。':'Could not read the file.','JSONとして読めませんでした。':'Could not read it as JSON.','WFMプランナーのバックアップではありません。':'This is not a WFM Planner backup.',
+'この内容で復元する（いまの内容は上書きされます）':'Restore this (current data will be overwritten)',
+'実績データ（入電・チャット・発信）':'Historical data (inbound, chat, outbound)','ACDやCRMから書き出したCSVをそのまま入れられます。30分・15分・1時間ごとの集計でも、1件1行の明細でも読み込めます。Shift_JIS（Excelの標準）にも対応しています。':'Load CSV files exported from your ACD or CRM as they are. Interval data (30, 15 or 60 minutes) and one-row-per-contact detail both work. Shift_JIS (Excel’s Japanese default) is supported too.',
+'CSVをここにドラッグするか、':'Drag a CSV here, or ','または、CSVの中身をここに貼り付けて「読み込む」':'Or paste the CSV contents here and press “Load”','CSVを貼り付け':'Paste CSV','読み込む':'Load',
+'行が見つかりませんでした。':'No rows found.','（使わない）':'(not used)','日時（日付と時刻が1列）':'Date & time (one column)','日付（別の列のとき）':'Date (separate column)','時刻・時間帯（別の列のとき）':'Time / interval (separate column)',
+'件数（空欄＝1行1件の明細）':'Volume (blank = one row per contact)','処理時間・AHT':'Handling time / AHT','キュー・チャネル':'Queue / channel','処理時間の単位':'Handling time unit','秒（または 0:05:30 形式）':'Seconds (or 0:05:30 format)','分':'Minutes',
+'取り込まない':'Do not import','新しいキュー（電話）':'New queue (phone)','新しいキュー（チャット）':'New queue (chat)','新しいキュー（発信）':'New queue (outbound)','キュー・チャネルの対応':'Queue / channel mapping','取り込み先のキュー':'Import into queue',
+'AHTも実績の値で上書きする':'Also overwrite AHT with actuals','営業時間を実績に合わせる':'Match opening hours to the data','「日時」か「日付」の列を選んでください。':'Choose a “Date & time” or “Date” column.',
+'「必要人数」と「シフト表」に反映済みです。キューの種類やサービスレベル目標は、左の「需要（キュー別）」で確認してください。':'Applied to “Required staff” and “Schedule”. Check queue types and service level targets under “Demand (by queue)” in the settings.',
+'取り込んで需要に反映する':'Import and apply to demand','テンプレートを保存':'Save template','形式の例（列の名前や順番は自由。読み込み後に対応を選べます）':'Example format (column names and order are flexible; you map them after loading)',
+'メンバー（名簿）':'Members (roster)','名前・勤続・AHT・FCR・契約・SME・スキル・希望休・時給の列を読み込みます。見出しの名前から列を自動で判定します（見出しがなければ下の順番）。':'Reads name, tenure, AHT, FCR, contract, SME, skills, days off and hourly wage. Columns are detected from the header names (or taken in the order below if there is no header).',
+'読み取れる行がありませんでした。AHTとFCRの列に数字が入っているか確認してください。':'No readable rows. Check that the AHT and FCR columns contain numbers.',
+'置き換えて取り込む':'Import and replace','追加で取り込む':'Import and add','名簿のCSVをここにドラッグするか、':'Drag a roster CSV here, or ','または、Excelから名簿をコピーして貼り付け':'Or copy the roster from Excel and paste it here','名簿を貼り付け':'Paste roster','形式の例':'Example format',
+'勤続は「か月」（見出しに「年」があれば年として計算）。スキルはキュー名を「|」でつなぎます。希望休は曜日（毎週）か日付。時給を空欄にすると成熟度ごとの時給を使います。':'Tenure is in months (treated as years if the header contains “year” or “年”). Join skills (queue names) with “|”. Days off are weekdays (every week) or dates. Leave the wage blank to use the wage for the person’s proficiency.',
+'売上':'Revenue','エージェント人件費':'Agent labor cost','SME人件費（手当込み）':'SME labor cost (incl. allowance)','リーダー人件費':'Leader labor cost','SV人件費':'SV labor cost','有給休暇の人件費':'Paid leave cost','固定費':'Fixed costs','営業利益':'Operating profit',
+'単位あたりの数字':'Unit economics','値決めや改善のときに見る指標。':'Metrics for pricing and improvement.','1件あたりのコスト':'Cost per contact','1件あたりの売上':'Revenue per contact','1件あたりの利益':'Profit per contact','稼働1時間あたりのコスト':'Cost per working hour','月間の稼働時間':'Monthly working hours','月間の件数（全キュー）':'Monthly contacts (all queues)',
+'成熟度別の人件費':'Labor cost by proficiency','シフト表で割り当てた時間ベース（月間）。一人前換算の稼働は、稼働時間×生産性。':'Based on scheduled hours (monthly). Proficient-equivalent hours = working hours × productivity.','稼働時間':'Working hours','人件費':'Labor cost','一人前換算の稼働':'Proficient-equivalent hours',
+'新メンバー':'New member','曜':'','タブ':'tab','セミコロン':'semicolon','カンマ':'comma','不明':'unknown','設定':'Settings','言語 / Language':'言語 / Language'
+};
+const ENP=[
+[/^([\d,.]+)人$/,'$1'],[/^([\d,.]+)秒$/,'$1 s'],[/^([\d,.]+)件$/,'$1'],[/^([\d,.]+)時間$/,'$1 h'],
+[/^追加NEWBIE(\d+)$/,'Added NEWBIE $1'],[/^リーダー(\d+)$/,'Leader $1'],[/^キュー(\d+)$/,'Queue $1']
+];
+
+function h(tag,attrs){const e=document.createElement(tag);if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k==='style')e.style.cssText=v;else if(k.slice(0,2)==='on'&&typeof v==='function')e.addEventListener(k.slice(2),v);else e.setAttribute(k,v===true?'':TRA[k]?tr(String(v)):String(v));}for(let i=2;i<arguments.length;i++)add(e,arguments[i]);return e;}
+function s(tag,attrs){const e=document.createElementNS(NS,tag);if(attrs)for(const k in attrs){if(attrs[k]!=null)e.setAttribute(k,TRA[k]?tr(String(attrs[k])):String(attrs[k]));}for(let i=2;i<arguments.length;i++)add(e,arguments[i]);return e;}
+function seg(opts,val,onChange,label){const wrap=h('div',{class:'seg',role:'group','aria-label':label||null});const bs=opts.map(o=>h('button',{type:'button','aria-pressed':String(o.v===val),disabled:o.disabled||null,onclick:()=>{wrap.set(o.v);onChange(o.v);}},o.label));wrap.set=v=>{bs.forEach((b,i)=>b.setAttribute('aria-pressed',String(opts[i].v===v)));};add(wrap,bs);return wrap;}
+const yen=v=>'¥'+Math.round(v).toLocaleString('ja-JP');
+const man=v=>{const a=Math.abs(v);const t=LANG==='en'?(a>=1e9?'¥'+(a/1e9).toFixed(2)+'B':a>=1e6?'¥'+(a/1e6).toFixed(1)+'M':a>=1e4?'¥'+Math.round(a/1e3).toLocaleString('en-US')+'K':'¥'+Math.round(a).toLocaleString('en-US')):a>=1e8?(a/1e8).toFixed(2)+'億円':a>=1e4?Math.round(a/1e4).toLocaleString('ja-JP')+'万円':Math.round(a).toLocaleString('ja-JP')+'円';return(v<0?'−':'')+t;};
+const pct=v=>(v*100).toFixed(1)+'%';
+const sgn=v=>(v>0?'+':v<0?'−':'±')+Math.abs(v);
+const one=v=>(Math.round(v*10)/10).toFixed(1);
+const fmtH=v=>(Math.round(v*10)/10).toLocaleString('ja-JP');
+const DOW=['月','火','水','木','金','土','日'],DOW_EN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const dw=i=>LANG==='en'?DOW_EN[i]:DOW[i];
+const WPM=52/12;
+const BK=['newbie','grow','std','vet'],BL=['NEWBIE','育成中','一人前','ベテラン'];
+const QT={voice:'電話',chat:'チャット',out:'発信'};
+const CL=(window.claude&&typeof window.claude.use==='function')?window.claude:null;
+const downloadsPromise=CL?CL.use('downloads').catch(()=>null):Promise.resolve(null);
+const pad2=n=>String(n).padStart(2,'0');
+function nextMonday(){const t=new Date();const d=new Date(t.getFullYear(),t.getMonth(),t.getDate());const add=((8-d.getDay())%7)||7;d.setDate(d.getDate()+add);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
+function weekDates(){const p=(S.weekStart||nextMonday()).split('-').map(Number);return DOW.map((x,i)=>new Date(Date.UTC(p[0],p[1]-1,p[2]+i)));}
+const dayLabel=i=>{const dt=weekDates()[i];return(dt.getUTCMonth()+1)+'/'+dt.getUTCDate()+(LANG==='en'?' ('+DOW_EN[i]+')':'（'+DOW[i]+'）');};
+
+/* ================= sample data ================= */
+const SURN=['佐藤','鈴木','高橋','田中','伊藤','渡辺','山本','中村','小林','加藤','吉田','山田','佐々木','山口','松本','井上','木村','林','斎藤','清水','山崎','森','池田','橋本','阿部','石川','山下','中島','石井','小川','前田','岡田','長谷川','藤田','後藤','近藤','村上','遠藤','青木','坂本','西田','福田','太田','西村','藤井','金子','岡本','藤原','石田','上田','森田','原田','柴田','酒井','工藤','横山'];
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function sampleMembers(){
+  const rnd=mulberry(20261104),r=(a,b)=>a+(b-a)*rnd();
+  const spec=[
+    {n:7,t:[0,2],a:[440,520],f:[60,70],pt:3,sk:()=>['q1']},
+    {n:11,t:[3,11],a:[360,410],f:[70,78],pt:3,sk:j=>j%3===0?['q1','q3']:['q1']},
+    {n:22,t:[12,35],a:[310,350],f:[78,85],pt:4,sk:j=>j%2===0?['q1','q2']:j%5===1?['q1','q3']:['q1']},
+    {n:8,t:[36,96],a:[280,320],f:[86,92],pt:1,sme:4,sk:()=>['q1','q2']},
+    {n:8,t:[10,30],a:[320,360],f:[78,86],pt:8,sk:()=>['q2']}
+  ];
+  const offs={5:'水',13:'金',19:'水',27:'月',33:'金',44:'水'};
+  const out=[];let i=0;
+  spec.forEach(sp=>{for(let j=0;j<sp.n;j++){out.push({n:SURN[i],t:Math.floor(r(sp.t[0],sp.t[1]+1)),a:Math.round(r(sp.a[0],sp.a[1])/5)*5,f:Math.round(r(sp.f[0],sp.f[1])),c:j<sp.pt?'PT':'FT',sme:!!(sp.sme&&j>=sp.n-sp.sme),sk:sp.sk(j),off:offs[i]||'',wage:null});i++;}});
+  return out;
+}
+const HW=(o,def)=>{const a=[];for(let i=0;i<24;i++)a.push(o[i]!=null?o[i]:def);return a;};
+function defaultQueues(){return[
+  {id:'q1',name:'電話',type:'voice',src:'model',daily:1200,dow:[1.25,1.05,1,0.95,1.1,0.7,0],hw:HW({9:0.9,10:1.35,11:1.3,12:0.85,13:1.05,14:1.15,15:1.1,16:1.0,17:0.95,18:0.75,19:0.6},0.3),aht:330,sl:80,sec:20,occ:85,min:2,conc:1,from:9,to:20,price:600,scale:1,data:null},
+  {id:'q2',name:'チャット',type:'chat',src:'model',daily:380,dow:[1.1,1.05,1,1,1.05,0.9,0],hw:HW({9:0.6,10:0.9,11:1.0,12:1.25,13:1.1,14:1.0,15:1.0,16:1.0,17:1.1,18:1.2,19:1.1},0.3),aht:540,sl:80,sec:60,occ:85,min:1,conc:2,from:9,to:20,price:450,scale:1,data:null},
+  {id:'q3',name:'発信',type:'out',src:'model',daily:250,dow:[1,1,1,1,1,0,0],hw:HW({10:1,11:1,12:0.5,13:1,14:1,15:1,16:1,17:0.8},0),aht:150,sl:0,sec:0,occ:90,min:0,conc:1,from:10,to:18,price:250,scale:1,data:null}
+];}
+
+/* ================= state ================= */
+const DEFAULTS={
+  weekStart:nextMonday(),open:9,close:20,season:'normal',seasons:{normal:1,peak:1.3,low:0.8},
+  shrink:10,absence:8,
+  queues:defaultQueues(),
+  aht:330,fcr:80,repeat:80,newbieM:3,growM:12,
+  wages:{newbie:1300,grow:1400,std:1550,vet:1750},
+  ftHours:8,ftDays:5,ptHours:5,ptDays:4,
+  otOn:true,otDay:1,otWeek:4,otRate:25,nightRate:25,plFT:10,plPT:5,
+  smeRatio:5,smeMax:8,smeShare:40,smeAllow:200,smeT:24,smeF:85,
+  ldRatio:10,ldMin:1,ldCount:6,ldWage:1900,
+  svBasis:'agent',svRatio:30,svMin:1,svCount:3,svWage:2400,
+  indRatio:25,indCost:320000,
+  revType:'hour',revHour:3000,benefit:15,fixed:1500000,
+  addNewbies:0,newbieA:480,newbieF:65,
+  members:sampleMembers()
+};
+const KEY='wfm-planner-v1';
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S=clone(DEFAULTS);
+function hydrate(src,v){
+  const N=clone(DEFAULTS),structural=['queues','members'];
+  Object.keys(DEFAULTS).forEach(k=>{if(structural.indexOf(k)>=0&&v!==3)return;if(src[k]!==undefined)N[k]=src[k];});
+  N.seasons=Object.assign(clone(DEFAULTS.seasons),N.seasons||{});N.wages=Object.assign(clone(DEFAULTS.wages),N.wages||{});
+  if(!Array.isArray(N.queues)||!N.queues.length)N.queues=defaultQueues();
+  if(!Array.isArray(N.members))N.members=sampleMembers();
+  N.members.forEach(m=>{if(!Array.isArray(m.sk))m.sk=[N.queues[0].id];if(m.off==null)m.off='';});
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(N.weekStart||''))N.weekStart=nextMonday();
+  return N;
+}
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&o.s)S=hydrate(o.s,o.v);}}catch(_){}
+function save(){if(WS){const w=curWS();w.s=S;w.updated=new Date().toISOString();wsPersist();}else{try{localStorage.setItem(KEY,JSON.stringify({v:3,s:S}));}catch(_){}}}
+/* ================= workspaces (centers / plans) ================= */
+const WKEY='wfm-planner-ws';
+let WS=null,wsErr=false;
+const wsId=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function wsNew(name,st){return{id:wsId(),name:name,client:'',author:'',logo:null,updated:new Date().toISOString(),s:st};}
+const curWS=()=>WS.list.find(w=>w.id===WS.cur)||WS.list[0];
+function wsPersist(){try{localStorage.setItem(WKEY,JSON.stringify(WS));wsErr=false;return true;}catch(e){wsErr=true;return false;}}
+(function wsLoad(){
+  try{const o=JSON.parse(localStorage.getItem(WKEY)||'null');if(o&&Array.isArray(o.list)&&o.list.length)WS=o;}catch(_){}
+  if(!WS){WS={v:1,cur:null,list:[wsNew(LG('メインセンター','Main center'),clone(S))]};WS.cur=WS.list[0].id;}
+  if(!WS.list.some(w=>w.id===WS.cur))WS.cur=WS.list[0].id;
+  S=hydrate(clone(curWS().s||{}),3);curWS().s=S;wsPersist();
+})();
+const slotLabel=k=>{const m=S.open*60+k*30;return Math.floor(m/60)+':'+pad2(m%60);};
+const qIndex=id=>S.queues.findIndex(q=>q.id===id);
+
+/* ================= maturity ================= */
+const effAHT=(a,f)=>a*(1+(1-f/100)*S.repeat/100);
+function memberInfo(m){
+  const base=effAHT(S.aht,S.fcr),e=effAHT(m.a,m.f),w=e>0?base/e:1;
+  const band=m.t<S.newbieM?0:(m.t<S.growM||w<0.85)?1:(w>=1.1?3:2);
+  const cand=!m.sme&&band!==0&&m.t>=S.smeT&&m.f>=S.smeF&&m.a<=S.aht;
+  const wage=(m.wage>0?m.wage:S.wages[BK[band]])+(m.sme?S.smeAllow:0);
+  return{w:w,band:band,e:e,cand:cand,wage:wage};
+}
+function parseOff(str){
+  const set=new Set();if(!str)return set;
+  const wd=weekDates();
+  String(str).split(/[\s,、・|]+/).forEach(tok=>{
+    tok=tok.replace(/曜日?|毎週/g,'').trim();if(!tok)return;
+    {const ei=['mon','tue','wed','thu','fri','sat','sun'].indexOf(tok.slice(0,3).toLowerCase());if(/^[a-z]{3,}$/i.test(tok)&&ei>=0){set.add(ei);return;}}
+    if(/^[月火水木金土日]+$/.test(tok)){for(const ch of tok)set.add(DOW.indexOf(ch));return;}
+    let m=tok.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/),y=0,mo,d;
+    if(m){y=+m[1];mo=+m[2];d=+m[3];}else{m=tok.match(/^(\d{1,2})[\/.月](\d{1,2})/);if(!m)return;mo=+m[1];d=+m[2];}
+    wd.forEach((dt,i)=>{if(dt.getUTCMonth()+1===mo&&dt.getUTCDate()===d&&(!y||dt.getUTCFullYear()===y))set.add(i);});
+  });
+  return set;
+}
+function allMembers(){
+  const out=S.members.map(m=>Object.assign({},m,{virt:false}));
+  for(let i=0;i<S.addNewbies;i++)out.push({n:LG('追加NEWBIE','Added NEWBIE ')+(i+1),t:0,a:S.newbieA,f:S.newbieF,c:'FT',sme:false,sk:[S.queues[0].id],off:'',wage:null,virt:true});
+  return out.map(m=>Object.assign(m,memberInfo(m),{skI:(m.sk||[]).map(qIndex).filter(i=>i>=0),offSet:parseOff(m.off)}));
+}
+
+/* ================= Erlang C ================= */
+function erlangC(n,A){let B=1;for(let i=1;i<=n;i++)B=A*B/(i+A*B);return n*B/(n-A*(1-B));}
+function slAt(n,A,aht,T){if(A<=0)return 1;if(n<=A)return 0;const v=1-erlangC(n,A)*Math.exp(-(n-A)*T/aht);return v<0?0:v>1?1:v;}
+function slFrac(x,A,aht,T){if(A<=0)return 1;if(x<=0)return 0;const n0=Math.floor(x),f=x-n0,a=slAt(n0,A,aht,T),b=slAt(n0+1,A,aht,T);return a+(b-a)*f;}
+function needAgents(A,aht,T,target,occ,minN){if(A<=0)return minN;let n=Math.max(minN,Math.floor(A)+1);while(n<5000){if(A/n<=occ&&slAt(n,A,aht,T)>=target)return n;n++;}return n;}
+
+/* ================= requirement ================= */
+const shrF=()=>(1-S.shrink/100)*(1-S.absence/100);
+function computeReq(slOverride){
+  const nS=Math.max(1,(S.close-S.open)*2),sf=S.seasons[S.season]||1,shr=shrF();
+  const Q=S.queues.map((q,qi)=>{
+    let wsum=0;for(let hr=Math.max(q.from,S.open);hr<Math.min(q.to,S.close);hr++)wsum+=Math.max(0,q.hw[hr]||0);
+    const days=[];
+    for(let d=0;d<7;d++){
+      const sl=[];let vol=0;
+      for(let k=0;k<nS;k++){
+        const hr=S.open+(k>>1),mod=S.open*2+k;let v=0;
+        if(q.src==='data'&&q.data)v=(q.data.vol[d][mod]||0)*(q.scale||1)*sf;
+        else if(hr>=q.from&&hr<q.to&&wsum>0)v=q.daily*(q.dow[d]||0)*sf*Math.max(0,q.hw[hr]||0)/wsum/2;
+        const A=v*q.aht/1800,tgt=((slOverride!=null&&q.type!=='out')?slOverride:q.sl)/100;let n=0;
+        if(v>0){
+          if(q.type==='voice')n=needAgents(A,q.aht,q.sec,tgt,q.occ/100,q.min);
+          else if(q.type==='chat'){const m=needAgents(A,q.aht,q.sec,tgt,q.occ/100,0);n=Math.max(q.min,Math.ceil(m/Math.max(1,q.conc)));}
+          else n=Math.max(q.min,A/(q.occ/100));
+        }
+        vol+=v;sl.push({v:v,A:A,n:n,floor:n/shr});
+      }
+      days.push({vol:vol,sl:sl});
+    }
+    return{q:q,qi:qi,days:days};
+  });
+  const open=DOW.map((x,d)=>Q.some(o=>o.days[d].vol>0));
+  const TT=DOW.map((x,d)=>{const a=new Float64Array(nS);Q.forEach(o=>o.days[d].sl.forEach((y,k)=>{a[k]+=y.floor;}));return a;});
+  return{nS:nS,Q:Q,open:open,TT:TT};
+}
+function rosterStats(M){
+  const ftW=S.ftHours*S.ftDays,ptW=S.ptHours*S.ptDays;
+  let hrs=0,ph=0,wh=0,nbH=0,sme=0,nb=0,cand=0;const bc=[0,0,0,0],bw=[0,0,0,0],ba=[0,0,0,0],bf=[0,0,0,0],bwage=[0,0,0,0];
+  const skCap=S.queues.map(()=>({heads:0,std:0}));
+  M.forEach(m=>{const x=m.c==='FT'?ftW:ptW;hrs+=x;const pw=m.sme?m.w*S.smeShare/100:m.w;ph+=x*pw;wh+=x*m.wage;if(m.cand)cand++;
+    m.skI.forEach(qi=>{skCap[qi].heads++;skCap[qi].std+=x*pw;});
+    if(m.sme)sme++;else{bc[m.band]++;bw[m.band]+=m.w;ba[m.band]+=m.a;bf[m.band]+=m.f;bwage[m.band]+=m.wage;if(m.band===0){nb++;nbH+=x;}}});
+  return{hrs:hrs,heads:M.length,p:hrs?ph/hrs:1,wage:hrs?wh/hrs:S.wages.std,perHead:M.length?hrs/M.length:ftW,ftW:ftW,nbShare:hrs?nbH/hrs:0,sme:sme,nb:nb,cand:cand,bc:bc,bw:bw,ba:ba,bf:bf,bwage:bwage,skCap:skCap};
+}
+function plan(Rq,st){
+  const nS=Rq.nS;let Hstd=0,smeH=0,ldH=0,svH=0,peak={v:0,d:0,k:0};
+  const qH=S.queues.map(()=>0);
+  const cell=DOW.map(()=>[]);
+  for(let d=0;d<7;d++)for(let k=0;k<nS;k++){
+    let fl=0;Rq.Q.forEach((o,qi)=>{const f=o.days[d].sl[k].floor;fl+=f;qH[qi]+=f*0.5;});
+    Hstd+=fl*0.5;
+    const heads=fl/st.p,c={heads:heads,floor:fl,nb:0,sme:0,ld:0,sv:0};
+    if(fl>0){c.nb=heads*st.nbShare;c.sme=c.nb>0.01?Math.ceil(c.nb/Math.max(0.1,S.smeRatio)-1e-9):0;c.ld=Math.max(S.ldMin,Math.ceil(heads/Math.max(1,S.ldRatio)-1e-9));c.sv=Math.max(S.svMin,Math.ceil((S.svBasis==='leader'?c.ld:heads)/Math.max(1,S.svRatio)-1e-9));smeH+=c.sme*0.5;ldH+=c.ld*0.5;svH+=c.sv*0.5;}
+    cell[d].push(c);if(heads>peak.v)peak={v:heads,d:d,k:k};
+  }
+  const agentH=Hstd/st.p,agentHeads=agentH/st.perHead,abs=1-S.absence/100;
+  return{cell:cell,qH:qH,Hstd:Hstd,agentH:agentH,agentFTE:agentH/st.ftW,agentHeads:agentHeads,smeH:smeH,smeHeads:smeH/st.ftW/abs,ldH:ldH,ldFTE:ldH/st.ftW,ldHeads:ldH/st.ftW/abs,svH:svH,svFTE:svH/st.ftW,svHeads:svH/st.ftW/abs,
+    indHeads:Math.ceil(Math.ceil(agentHeads-1e-9)/Math.max(1,S.indRatio)),peak:peak};
+}
+function financePlan(Rq,P,st){
+  const att=1-S.absence/100,ben=S.benefit/100,workH=P.agentH*att;
+  let rev=0;if(S.revType==='hour')rev=workH*S.revHour;else Rq.Q.forEach(o=>o.days.forEach(d=>{rev+=d.vol*(o.q.price||0);}));
+  const revenue=rev*WPM,wages=(workH*st.wage+P.ldH*S.ldWage+P.svH*S.svWage)*WPM;
+  const cost=wages*(1+ben)+P.indHeads*S.indCost+S.fixed;
+  return{revenue:revenue,cost:cost,profit:revenue-cost};
+}
+
+/* ================= scheduling engine ================= */
+function shiftShape(work,nS){let brk=work>6?2:0,len=work*2+brk;if(len>nS){len=nS;brk=len>12?2:0;}return{len:len,brk:brk};}
+const working=(sh,k)=>k>=sh.s&&k<sh.s+sh.len&&!(sh.brk&&k>=sh.bA&&k<sh.bA+sh.brk);
+const wAt=(p,d,k)=>p.wfn?p.wfn(d,k):p.w;
+function bestQ(E,p,d,k,w){let bq=-1,bg=-Infinity;for(let i=0;i<p.sk.length;i++){const qi=p.sk[i],g=E.mg(qi,d,k,E.C[qi][d][k],w);if(g>bg){bg=g;bq=qi;}}return[bq,bg];}
+function shiftGain(E,p,d,st,len,brk){
+  const bA=brk?st+((len-brk)>>1):-99;let g=0,lin=0;
+  for(let k=st;k<st+len;k++){if(brk&&k>=bA&&k<bA+brk)continue;const w=wAt(p,d,k),r=bestQ(E,p,d,k,w);if(r[0]<0)continue;g+=E.score?E.score(r[0],d,k,E.C[r[0]][d][k],w):r[1];const def=E.T[r[0]][d][k]-E.C[r[0]][d][k];if(def>0)lin+=Math.min(w,def);}
+  return[g,lin,bA];
+}
+function allocAt(E,p,d,k){const w=wAt(p,d,k),r=bestQ(E,p,d,k,w);if(r[0]<0)return;p.al[d][k]=r[0];p.cw[d][k]=w;E.C[r[0]][d][k]+=w;}
+function placeShift(E,p,d,st,len,brk,bA){p.sh[d]={s:st,len:len,brk:brk,bA:bA,base:len};for(let k=st;k<st+len;k++)if(!(brk&&k>=bA&&k<bA+brk))allocAt(E,p,d,k);}
+function clearAlloc(E,p,d){const al=p.al[d],cw=p.cw[d];for(let k=0;k<al.length;k++)if(al[k]>=0){E.C[al[k]][d][k]-=cw[k];al[k]=-1;cw[k]=0;}}
+function assign(E,list,type,useMin){
+  const nS=E.nS,rem=list.map(p=>p.days-p.sh.filter(Boolean).length),groups={};
+  list.forEach((p,i)=>{if(p.type!==type)return;const key=p.li+'|'+p.sk.join(',')+'|'+Math.round(p.w*20);(groups[key]=groups[key]||[]).push(i);});
+  const G=Object.keys(groups).map(k=>groups[k]);
+  for(let guard=0;guard<60000;guard++){
+    let best=null,bs=-Infinity;
+    for(const g of G){
+      for(let d=0;d<7;d++){
+        if(!E.openD[d])continue;
+        let pick=-1,pr=0;for(const i of g){if(rem[i]>pr&&!list[i].sh[d]&&!list[i].offSet.has(d)){pr=rem[i];pick=i;}}
+        if(pick<0)continue;
+        const p0=list[pick],minUse=useMin?0.15*p0.w*(p0.len-p0.brk):-Infinity;
+        for(let st=0;st+p0.len<=nS;st++){const r=shiftGain(E,p0,d,st,p0.len,p0.brk);if(r[1]<minUse)continue;if(r[0]>bs){bs=r[0];best=[pick,d,st,r[2]];}}
+      }
+    }
+    if(!best)break;
+    const p=list[best[0]];placeShift(E,p,best[1],best[2],p.len,p.brk,best[3]);rem[best[0]]--;
+  }
+}
+function improve(E,list,passes){
+  for(let pass=0;pass<(passes||4);pass++){
+    let moved=false;
+    list.forEach(p=>p.sh.forEach((sh,d)=>{
+      if(!sh)return;const len=sh.len,brk=sh.brk;
+      clearAlloc(E,p,d);
+      let bestS=sh.s,bestG=shiftGain(E,p,d,sh.s,len,brk)[0];
+      for(let st=0;st+len<=E.nS;st++){if(st===sh.s)continue;const g=shiftGain(E,p,d,st,len,brk)[0];if(g>bestG+1e-6){bestG=g;bestS=st;}}
+      if(bestS!==sh.s)moved=true;
+      placeShift(E,p,d,bestS,len,brk,brk?bestS+((len-brk)>>1):-99);
+    }));
+    if(!moved)break;
+  }
+}
+function optimizeBreaks(E,list){
+  list.forEach(p=>p.sh.forEach((sh,d)=>{
+    if(!sh||!sh.brk)return;
+    const lo=sh.s+4,hi=sh.s+sh.len-sh.brk-4;if(hi<lo)return;
+    clearAlloc(E,p,d);
+    const m=[];for(let k=sh.s;k<sh.s+sh.len;k++){const w=wAt(p,d,k),r=bestQ(E,p,d,k,w);m[k]=r[0]<0?0:(E.score?E.score(r[0],d,k,E.C[r[0]][d][k],w):r[1]);}
+    const mid=sh.s+((sh.len-sh.brk)>>1);let best=sh.bA,bc=Infinity;
+    for(let b=lo;b<=hi;b++){let c=0;for(let k=b;k<b+sh.brk;k++)c+=m[k];c+=Math.abs(b-mid)*1e-7;if(c<bc){bc=c;best=b;}}
+    const base=sh.base;sh.bA=best;
+    for(let k=sh.s;k<sh.s+sh.len;k++)if(!(k>=best&&k<best+sh.brk))allocAt(E,p,d,k);
+    sh.base=base;
+  }));
+}
+function reallocAll(E,people){
+  for(let d=0;d<7;d++){if(!E.openD[d])continue;
+    for(let k=0;k<E.nS;k++){
+      const P=people.filter(p=>p.sh[d]&&working(p.sh[d],k));if(!P.length)continue;
+      P.forEach(p=>{const q=p.al[d][k];if(q>=0){E.C[q][d][k]-=p.cw[d][k];p.al[d][k]=-1;}});
+      P.sort((a,b)=>a.sk.length-b.sk.length||wAt(b,d,k)-wAt(a,d,k));
+      P.forEach(p=>allocAt(E,p,d,k));
+      for(let pass=0;pass<2;pass++)P.forEach(p=>{if(p.sk.length<2)return;const q=p.al[d][k],w=p.cw[d][k];E.C[q][d][k]-=w;const r=bestQ(E,p,d,k,w);p.al[d][k]=r[0];E.C[r[0]][d][k]+=w;});
+    }
+  }
+}
+function extendOT(E,list){
+  if(!S.otOn||S.otDay<=0)return;
+  const capD=Math.round(S.otDay*2),capW=Math.round(S.otWeek*2),used=new Map();
+  for(let guard=0;guard<3000;guard++){
+    let best=null,bg=-Infinity;
+    list.forEach(p=>{
+      if((used.get(p)||0)>=capW)return;
+      p.sh.forEach((sh,d)=>{
+        if(!sh)return;const ext=sh.len-sh.base;if(ext>=capD)return;
+        const workAfter=(sh.len+1-sh.brk)/2;if(!sh.brk&&workAfter>6)return;
+        [[sh.s+sh.len,1],[sh.s-1,0]].forEach(([k,end])=>{
+          if(k<0||k>=E.nS)return;const w=wAt(p,d,k),r=bestQ(E,p,d,k,w);if(r[0]<0)return;
+          const def=E.T[r[0]][d][k]-E.C[r[0]][d][k];if(def<=0.05)return;if(E.below&&!E.below(r[0],d,k))return;
+          if(r[1]>bg){bg=r[1];best=[p,d,k,end];}
+        });
+      });
+    });
+    if(!best)break;
+    const[p,d,k,end]=best,sh=p.sh[d];if(end)sh.len++;else{sh.s--;sh.len++;}
+    allocAt(E,p,d,k);used.set(p,(used.get(p)||0)+1);
+  }
+}
+function buildSchedule(Rq,M){
+  const nS=Rq.nS,openD=Rq.open,openN=openD.filter(Boolean).length,nq=S.queues.length;
+  const ft=shiftShape(S.ftHours,nS),pt=shiftShape(S.ptHours,nS);
+  const shr=shrF(),share=S.smeShare/100;
+  const zeros=()=>DOW.map(()=>new Float64Array(nS));
+  const T=Rq.Q.map(o=>o.days.map(dd=>Float64Array.from(dd.sl,x=>x.floor)));
+  const C=S.queues.map(()=>zeros());
+  const mkP=(o)=>Object.assign({al:DOW.map(()=>new Int8Array(nS).fill(-1)),cw:DOW.map(()=>new Float32Array(nS)),sh:new Array(7).fill(null),offSet:new Set()},o);
+  const people=M.map((m,i)=>{const shp=m.c==='FT'?ft:pt;return mkP({id:'M'+pad2(i+1),name:m.n,band:m.band,li:m.sme?'sme':String(m.band),type:m.c,sme:m.sme,virt:m.virt,w:m.w,pw:m.w,nb:!m.sme&&m.band===0,wage:m.wage,len:shp.len,brk:shp.brk,sk:m.skI.length?m.skI:[0],offSet:m.offSet,offRaw:m.off,days:Math.min(m.c==='FT'?S.ftDays:S.ptDays,openN)});});
+  const agents=people.filter(p=>!p.sme),smes=people.filter(p=>p.sme);
+  /* value functions */
+  const mgQ=(Tt)=>(qi,d,k,c,w)=>{const def=Tt[qi][d][k]-c;return def>0?def*def-Math.max(0,def-w)*Math.max(0,def-w):1e-6*def;};
+  const val=(qi,d,k,c)=>{const x=Rq.Q[qi].days[d].sl[k],q=S.queues[qi];if(x.v<=0)return 0;if(q.type==='voice')return x.v*slFrac(c*shr,x.A,q.aht,q.sec);if(q.type==='chat')return x.v*slFrac(c*shr*q.conc,x.A,q.aht,q.sec);return x.v*Math.min(1,c*shr/Math.max(1e-6,x.n));};
+  const slInc=(qi,d,k,c,w)=>val(qi,d,k,c+w)-val(qi,d,k,c);
+  const E={T:T,C:C,nS:nS,openD:openD,mg:mgQ(T)};
+  /* 1) FT agents */
+  assign(E,agents,'FT',false);improve(E,agents,4);
+  /* 2) SME — NEWBIEの在席に合わせて */
+  const countNB=()=>{const A=zeros();agents.forEach(p=>{if(!p.nb)return;p.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))A[d][k]++;});});return A;};
+  const smeTarget=NB=>NB.map((row,d)=>Array.from(row,v=>openD[d]&&v>0?Math.ceil(v/Math.max(0.1,S.smeRatio)-1e-9):0));
+  let NB=countNB(),smeT=[smeTarget(NB)],X=[zeros()];
+  const smeView=smes.map(p=>Object.assign(Object.create(p),{w:1,wfn:null,sk:[0],al:DOW.map(()=>new Int8Array(nS).fill(-1)),cw:DOW.map(()=>new Float32Array(nS))}));
+  const ES={T:smeT,C:X,nS:nS,openD:openD,mg:mgQ(smeT)};
+  /* smeView shares sh with smes via prototype? keep explicit */
+  smeView.forEach((v,i)=>{v.sh=smes[i].sh;});
+  assign(ES,smeView,'FT',false);improve(ES,smeView,3);assign(ES,smeView,'PT',true);
+  smes.forEach(p=>{p.wfn=(d,k)=>p.pw*(NB[d][k]>0?share:1);p.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))allocAt(E,p,d,k);});});
+  /* 3) PT agents fill gaps, then SL-based fine tuning */
+  assign(E,agents,'PT',true);improve(E,agents,3);
+  E.score=slInc;
+  if(agents.length<=150)improve(E,agents,2);
+  optimizeBreaks(E,agents);
+  E.score=null;
+  /* 4) SME re-fit to final NEWBIE positions */
+  NB=countNB();
+  const st2=smeTarget(NB);for(let d=0;d<7;d++){smeT[0][d]=st2[d];X[0][d].fill(0);}
+  smeView.forEach(v=>{v.al=DOW.map(()=>new Int8Array(nS).fill(-1));v.cw=DOW.map(()=>new Float32Array(nS));v.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))allocAt(ES,v,d,k);});});
+  improve(ES,smeView,3);optimizeBreaks(ES,smeView);
+  /* 5) overtime to close remaining gaps */
+  smes.forEach(p=>DOW.forEach((x,d)=>clearAlloc(E,p,d)));
+  smes.forEach(p=>p.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))allocAt(E,p,d,k);}));
+  E.below=(qi,d,k)=>{const x=Rq.Q[qi].days[d].sl[k];if(x.v<=0)return false;const q=S.queues[qi],tg=q.type==='out'?0.95:q.sl/100;return val(qi,d,k,C[qi][d][k])/x.v<tg-0.005;};
+  extendOT(E,agents);
+  /* 6) final routing per slot */
+  reallocAll(E,people);
+  /* heads on floor */
+  const H=zeros();people.forEach(p=>p.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))H[d][k]++;}));
+  NB=countNB();
+  const Xf=zeros();smes.forEach(p=>p.sh.forEach((sh,d)=>{if(!sh)return;for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k))Xf[d][k]++;}));
+  const smeTf=smeTarget(NB);
+  /* 7) leaders & SV */
+  const mkStaff=(n,pre,label,wage)=>{const L=[];for(let i=0;i<n;i++)L.push(mkP({id:pre+pad2(i+1),name:label+(i+1),li:pre,type:'FT',w:1,len:ft.len,brk:ft.brk,sk:[0],days:Math.min(S.ftDays,openN),wage:wage}));return L;};
+  const active=(d,k)=>Rq.TT[d][k]>0;
+  const ldT=[DOW.map((x,d)=>Float64Array.from(H[d],(v,k)=>openD[d]&&active(d,k)?Math.max(S.ldMin,Math.ceil(v/Math.max(1,S.ldRatio)-1e-9)):0))];
+  const leaders=mkStaff(S.ldCount,'LD',LG('リーダー','Leader '),S.ldWage),LDC=[zeros()];
+  const EL={T:ldT,C:LDC,nS:nS,openD:openD,mg:mgQ(ldT)};
+  assign(EL,leaders,'FT',false);improve(EL,leaders,3);optimizeBreaks(EL,leaders);
+  const baseV=S.svBasis==='leader'?LDC[0]:H;
+  const svT=[DOW.map((x,d)=>Float64Array.from(baseV[d],(v,k)=>openD[d]&&active(d,k)?Math.max(S.svMin,Math.ceil(v/Math.max(1,S.svRatio)-1e-9)):0))];
+  const svs=mkStaff(S.svCount,'SV','SV',S.svWage),SVC=[zeros()];
+  const EV={T:svT,C:SVC,nS:nS,openD:openD,mg:mgQ(svT)};
+  assign(EV,svs,'FT',false);improve(EV,svs,3);optimizeBreaks(EV,svs);
+  /* 8) evaluation */
+  const qRes=S.queues.map((q,qi)=>{
+    let wv=0,ws=0,short=0;const days=DOW.map((x,d)=>{let dv=0,dsum=0;const sl=Array.from(C[qi][d],(c,k)=>{const y=Rq.Q[qi].days[d].sl[k];if(y.v<=0)return null;const v=val(qi,d,k,c)/y.v;dv+=y.v;dsum+=y.v*v;if(v<(q.type==='out'?0.95:q.sl/100)-0.005)short++;return v;});wv+=dv;ws+=dsum;return{sl:sl,avg:dv?dsum/dv:null};});
+    return{days:days,week:wv?ws/wv:null,short:short,vol:wv};
+  });
+  let inV=0,inS=0;qRes.forEach((r,qi)=>{if(S.queues[qi].type!=='out'&&r.week!=null){inV+=r.vol;inS+=r.vol*r.week;}});
+  let rMax=0,rOver=0,rRed=0,noSme=0,ldShort=0,svShort=0;
+  const ratio=DOW.map((x,d)=>openD[d]?Array.from(NB[d],(nb,k)=>{
+    if(LDC[0][d][k]<ldT[0][d][k]-1e-9)ldShort++;if(SVC[0][d][k]<svT[0][d][k]-1e-9)svShort++;
+    if(nb<=0)return null;const xs=Xf[d][k],r=xs>0?nb/xs:Infinity;if(r>rMax)rMax=r;if(r>S.smeRatio+1e-9)rOver++;if(r>S.smeMax+1e-9)rRed++;if(xs===0)noSme++;return r;}):null);
+  const zeroCount=(cur,target)=>{const shortOf=A=>{let c=0;for(let d=0;d<7;d++){if(!openD[d])continue;for(let k=0;k<nS;k++)if(A[d][k]<target[d][k]-1e-9)c++;}return c;};
+    for(let m=cur+1;m<=cur+12;m++){const L=mkStaff(m,'Z','',0),A=[zeros()],EZ={T:[target],C:A,nS:nS,openD:openD,mg:mgQ([target])};assign(EZ,L,'FT',false);improve(EZ,L,2);if(shortOf(A[0])===0)return m;}return null;};
+  /* 希望休の影響 */
+  let offShort=0;people.forEach(p=>{if(p.type==='FT'&&p.offSet.size&&p.sh.filter(Boolean).length<p.days)offShort++;});
+  return{nS:nS,people:people,agents:agents,smes:smes,leaders:leaders,svs:svs,T:T,C:C,TT:Rq.TT,NB:NB,smeT:smeTf,X:Xf,H:H,ldT:ldT[0],LDC:LDC[0],svT:svT[0],SVC:SVC[0],qRes:qRes,inSL:inV?inS/inV:1,
+    ratio:ratio,rMax:rMax,rOver:rOver,rRed:rRed,noSme:noSme,ldShort:ldShort,svShort:svShort,offShort:offShort,
+    smeZero:rOver>0?zeroCount(smes.length,smeTf):null,ldZero:ldShort>0?zeroCount(S.ldCount,ldT[0]):null,svZero:svShort>0?zeroCount(S.svCount,svT[0]):null};
+}
+/* 労働時間・割増の集計 */
+function hoursOf(p){
+  const nightFrom=22*2-S.open*2;let reg=0,ot=0,night=0,work=0,days=0,dayOver=0;
+  p.sh.forEach(sh=>{if(!sh)return;days++;const wh=(sh.len-sh.brk)/2;work+=wh;dayOver+=Math.max(0,wh-8);ot+=(sh.len-sh.base)/2;
+    for(let k=sh.s;k<sh.s+sh.len;k++)if(working(sh,k)&&(k>=nightFrom||S.open*2+k<10))night+=0.5;});
+  const weekOver=Math.max(0,(work-dayOver)-40);
+  return{work:work,days:days,extra:ot,prem:dayOver+weekOver,night:night};
+}
+function financeSched(Rq,SC,st,M){
+  const att=1-S.absence/100,ben=S.benefit/100;
+  const band=[0,1,2,3].map(()=>({hrs:0,cost:0,std:0})),sme={hrs:0,cost:0,std:0};
+  let wH=0,wC=0,prem=0,otH=0,premH=0,nightH=0;
+  SC.agents.concat(SC.smes).forEach(p=>{const hh=hoursOf(p),x=hh.work*att;wH+=x;wC+=x*p.wage;const b=p.sme?sme:band[p.band];b.hrs+=x;b.cost+=x*p.wage;b.std+=x*(p.sme?p.pw*S.smeShare/100:p.pw);
+    prem+=(hh.prem*S.otRate/100+hh.night*S.nightRate/100)*p.wage*att;otH+=hh.extra*att;premH+=hh.prem*att;nightH+=hh.night*att;});
+  let ldH=0,svH=0;SC.leaders.forEach(p=>{const hh=hoursOf(p);ldH+=hh.work*att;prem+=(hh.prem*S.otRate/100+hh.night*S.nightRate/100)*S.ldWage*att;});SC.svs.forEach(p=>{const hh=hoursOf(p);svH+=hh.work*att;prem+=(hh.prem*S.otRate/100+hh.night*S.nightRate/100)*S.svWage*att;});
+  let rev=0,vol=0;Rq.Q.forEach(o=>o.days.forEach(d=>{vol+=d.vol;rev+=d.vol*(o.q.price||0);}));
+  const revenue=S.revType==='hour'?wH*S.revHour*WPM:rev*WPM;
+  let pl=0;M.forEach(m=>{pl+=(m.c==='FT'?S.plFT*S.ftHours:S.plPT*S.ptHours)*m.wage;});pl+=(S.plFT*S.ftHours)*(S.ldCount*S.ldWage+S.svCount*S.svWage);pl/=12;
+  const smeC=sme.cost*WPM,aC=wC*WPM-smeC,lC=ldH*S.ldWage*WPM,sC=svH*S.svWage*WPM,pC=prem*WPM;
+  const benefit=(aC+smeC+lC+sC+pC+pl)*ben;
+  const indHeads=Math.ceil(st.heads/Math.max(1,S.indRatio)),ind=indHeads*S.indCost;
+  const cost=aC+smeC+lC+sC+pC+pl+benefit+ind+S.fixed,profit=revenue-cost;
+  const m=x=>({hrs:x.hrs*WPM,cost:x.cost*WPM,std:x.std*WPM});
+  return{revenue:revenue,agentCost:aC,smeCost:smeC,ldCost:lC,svCost:sC,premCost:pC,plCost:pl,benefit:benefit,ind:ind,indHeads:indHeads,fixed:S.fixed,cost:cost,profit:profit,margin:revenue?profit/revenue:0,
+    workH:wH*WPM,vol:vol*WPM,band:band.map(m),sme:m(sme),otH:otH*WPM,premH:premH*WPM,nightH:nightH*WPM};
+}
+
+/* ================= pipeline ================= */
+let R,M,ST,P,SC,FS,SENS=null,curDay=0,tab='need',timer=0,membersLive=null,flash='',colorMode='band',hmQ=-1,editQ=0;
+function recalc(){
+  R=computeReq();M=allMembers();ST=rosterStats(M);P=plan(R,ST);SC=buildSchedule(R,M);FS=financeSched(R,SC,ST,M);SENS=null;
+  renderKPIs();
+  renderHead();
+  if(tab==='members'&&membersLive)membersLive();else if(tab!=='data'&&tab!=='centers')renderView();
+}
+function changed(){save();clearTimeout(timer);timer=setTimeout(recalc,250);}
+
+/* ================= settings UI ================= */
+function numField(label,get,set,o){
+  const inp=h('input',{type:'number',inputmode:'decimal',min:o.min,max:o.max,step:o.step||1,value:get(),'aria-label':label});
+  inp.addEventListener('input',()=>{const v=parseFloat(inp.value);if(isNaN(v))return;set(clamp(v,o.min,o.max));changed();});
+  return h('label',{class:'nf'},h('span',null,label),h('span',{class:'nf-i'},inp,o.unit?h('span',{class:'unit'},o.unit):null));
+}
+function selField(label,opts,get,set){
+  const sel=h('select',{'aria-label':label},opts.map(o=>h('option',{value:o.v,selected:String(o.v)===String(get())||null},o.label)));
+  sel.addEventListener('change',()=>set(isNaN(+sel.value)?sel.value:+sel.value));
+  return{el:h('label',{class:'nf'},h('span',null,label),sel),sel:sel};
+}
+function checkField(label,get,set){const c=h('input',{type:'checkbox',checked:get()||null});c.addEventListener('change',()=>{set(c.checked);changed();});return h('label',{class:'check'},c,label);}
+function section(title,sub,open,content){
+  return h('details',{class:'sec',open:open||null},h('summary',null,h('span',{class:'sec-t'},title),h('span',{class:'sec-s'},sub),h('span',{class:'sec-x','aria-hidden':'true'},'+')),h('div',{class:'sec-b'},content));
+}
+const PRESETS={
+  '午前ピーク':{9:0.9,10:1.4,11:1.35,12:0.9,13:1.0,14:0.95,15:0.9,16:0.85,17:0.8,18:0.6,19:0.5},
+  '2山':{9:0.8,10:1.25,11:1.2,12:0.8,13:0.95,14:1.0,15:1.1,16:1.25,17:1.2,18:0.8,19:0.6},
+  '夕方ピーク':{9:0.6,10:0.8,11:0.9,12:0.8,13:0.9,14:1.0,15:1.1,16:1.2,17:1.35,18:1.3,19:1.1,20:0.9},
+  'フラット':{}
+};
+function waveEditor(q){
+  const wrap=h('div');
+  function render(){
+    wrap.textContent='';
+    const hrs=[];for(let hr=Math.max(q.from,S.open);hr<Math.min(q.to,S.close);hr++)hrs.push(hr);
+    if(!hrs.length){wrap.append(h('p',{class:'help'},'受付時間がセンターの営業時間と重なっていません。'));return;}
+    const n=hrs.length,W=340,H=100,bw=W/n,MAX=2;
+    const svg=s('svg',{viewBox:'0 0 '+W+' '+(H+16),class:'wave-svg',role:'img','aria-label':LG(q.name+'の時間帯の波（ドラッグで変更）',tr(q.name)+' intraday pattern (drag to change)')});
+    const bars=hrs.map((hr,i)=>{const v=q.hw[hr]||0,bh=v/MAX*H;const r=s('rect',{x:(i*bw+2).toFixed(1),y:(H-bh).toFixed(1),width:Math.max(1,bw-4).toFixed(1),height:bh.toFixed(1),rx:2,class:'wave-bar'});svg.append(r);if(n<=14||i%2===0)svg.append(s('text',{x:(i*bw+bw/2).toFixed(1),y:H+13,class:'wave-l'},String(hr)));return r;});
+    svg.append(s('rect',{x:0,y:0,width:W,height:H+16,class:'wave-hit'}));
+    let drag=false;
+    const setFrom=e=>{const r=svg.getBoundingClientRect();if(!r.width)return;const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*(H+16);const i=clamp(Math.floor(x/bw),0,n-1),v=Math.round(clamp((H-y)/H*MAX,0.05,MAX)*100)/100;q.hw[hrs[i]]=v;const bh=v/MAX*H;bars[i].setAttribute('y',(H-bh).toFixed(1));bars[i].setAttribute('height',bh.toFixed(1));changed();};
+    svg.addEventListener('pointerdown',e=>{drag=true;try{svg.setPointerCapture(e.pointerId);}catch(_){}setFrom(e);});
+    svg.addEventListener('pointermove',e=>{if(drag)setFrom(e);});
+    const end=()=>{drag=false;};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+    wrap.append(svg,h('div',{class:'chips'},Object.keys(PRESETS).map(name=>h('button',{type:'button',class:'btn small',onclick:()=>{const p=PRESETS[name];for(let hr=0;hr<24;hr++)q.hw[hr]=name==='フラット'?1:(p[hr]!=null?p[hr]:0.6);render();changed();}},name))));
+  }
+  wrap.render=render;render();return wrap;
+}
+function queueEditor(){
+  const box=h('div');
+  function render(){
+    box.textContent='';
+    if(editQ>=S.queues.length)editQ=0;
+    const q=S.queues[editQ];
+    box.append(h('div',{class:'row'},seg(S.queues.map((x,i)=>({v:i,label:x.name})),editQ,v=>{editQ=v;render();},'編集するキュー'),
+      S.queues.length<5?h('button',{type:'button',class:'btn small',onclick:()=>{const n=S.queues.length+1;let id='q'+n;while(qIndex(id)>=0)id+='x';S.queues.push({id:id,name:LG('キュー','Queue ')+n,type:'voice',src:'model',daily:200,dow:[1,1,1,1,1,0,0],hw:HW({},1),aht:300,sl:80,sec:30,occ:85,min:1,conc:2,from:S.open,to:S.close,price:500,scale:1,data:null});editQ=S.queues.length-1;render();changed();}},'＋ キュー'):null));
+    const c=h('div',{class:'qcard'});
+    const name=h('input',{type:'text',value:tr(q.name),maxlength:10,'aria-label':'キュー名'});name.addEventListener('input',()=>{q.name=name.value||LG('キュー','Queue');changed();});
+    c.append(h('div',{class:'qhead'},h('span',{class:'dot cq-'+editQ}),name,
+      S.queues.length>1?h('button',{type:'button',class:'btn small',onclick:()=>{const id=q.id;S.queues.splice(editQ,1);S.members.forEach(m=>{m.sk=(m.sk||[]).filter(x=>x!==id);if(!m.sk.length)m.sk=[S.queues[0].id];});editQ=0;renderSettings();changed();}},'削除'):null));
+    c.append(h('div',{class:'grid2'},
+      selField('種類',[{v:'voice',label:'電話（受電）'},{v:'chat',label:'チャット'},{v:'out',label:'発信（アウトバウンド）'}],()=>q.type,v=>{q.type=v;render();changed();}).el,
+      h('div',{class:'grid2'},selField('受付開始',hourOpts(0,23),()=>q.from,v=>{q.from=v;render();changed();}).el,selField('受付終了',hourOpts(1,24),()=>q.to,v=>{q.to=v;render();changed();}).el)));
+    const t=q.type;
+    c.append(h('div',{class:'grid2',style:'margin-top:10px'},
+      numField(t==='out'?'1件あたりの処理時間（不在含む）':'AHT（平均処理時間）',()=>q.aht,v=>{q.aht=v;},{min:10,max:7200,step:5,unit:'秒'}),
+      t==='out'?numField('目標稼働率',()=>q.occ,v=>{q.occ=v;},{min:30,max:100,step:1,unit:'%'}):numField('最大稼働率',()=>q.occ,v=>{q.occ=v;},{min:30,max:100,step:1,unit:'%'}),
+      t!=='out'?numField('サービスレベル目標',()=>q.sl,v=>{q.sl=v;},{min:10,max:99,step:1,unit:'%'}):null,
+      t!=='out'?numField('…を何秒以内に',()=>q.sec,v=>{q.sec=v;},{min:1,max:3600,step:1,unit:'秒'}):null,
+      t==='chat'?numField('同時対応数',()=>q.conc,v=>{q.conc=v;},{min:1,max:6,step:1,unit:'件'}):null,
+      numField('最低配置（受付中）',()=>q.min,v=>{q.min=Math.round(v);},{min:0,max:50,step:1,unit:'人'}),
+      S.revType==='call'?numField(t==='out'?'1件あたりの単価（発信）':'1件あたりの単価',()=>q.price,v=>{q.price=v;},{min:0,max:50000,step:10,unit:'円'}):null));
+    if(q.src==='data'&&q.data){
+      const dd=q.data;
+      c.append(h('div',{class:'src'},h('b',null,'実績データを使用中'),h('br'),LG(dd.from+'〜'+dd.to+'（'+dd.days+'日分・'+Math.round(dd.total).toLocaleString('ja-JP')+'件）。曜日×30分ごとの平均を需要にしています。',dd.from+' – '+dd.to+' ('+dd.days+' days, '+Math.round(dd.total).toLocaleString('en-US')+' contacts). Demand uses the average per weekday × 30 minutes.'),
+        h('div',{class:'grid2',style:'margin-top:8px'},numField('実績に対する倍率',()=>q.scale,v=>{q.scale=v;},{min:0,max:5,step:0.05,unit:'倍'}),
+          h('div',{class:'nf'},h('span',null,'\u00a0'),h('button',{type:'button',class:'btn small',onclick:()=>{q.src='model';render();changed();}},'モデルの入力に戻す')))));
+    }else{
+      c.append(h('div',{class:'grid2',style:'margin-top:10px'},numField(t==='out'?'平日の発信件数（1日）':'平日の基準件数（1日）',()=>q.daily,v=>{q.daily=v;},{min:0,max:500000,step:10,unit:'件'}),
+        q.data?h('div',{class:'nf'},h('span',null,'\u00a0'),h('button',{type:'button',class:'btn small',onclick:()=>{q.src='data';render();changed();}},'実績データに戻す')):h('div')));
+      c.append(h('div',{class:'sub-l'},'時間帯の波（棒をドラッグ）'),waveEditor(q));
+      c.append(h('div',{class:'sub-l'},'曜日係数（0で休み）'),h('div',{class:'dow'},DOW.map((d,i)=>{const inp=h('input',{type:'number',min:0,max:5,step:0.05,value:q.dow[i],'aria-label':LG(q.name+' '+d+'曜の係数',tr(q.name)+' '+DOW_EN[i]+' factor')});inp.addEventListener('input',()=>{const v=parseFloat(inp.value);if(isNaN(v))return;q.dow[i]=clamp(v,0,5);changed();});return h('label',null,dw(i),inp);})));
+    }
+    c.append(h('p',{class:'help'},t==='chat'?'チャットは「同時対応数」ぶんの窓口を1人が持つとして、必要な窓口数をErlang Cで出し、同時対応数で割って人数にします。AHTは同時対応しているときの1件の対応時間を入れてください。':t==='out'?'発信は待ち行列ではないので、「件数×処理時間÷目標稼働率」を必要量にします。時間帯の波で、発信する時間を指定します。':'電話はErlang Cで、サービスレベル目標を満たす人数を出します。'));
+    box.append(c);
+  }
+  box.render=render;render();return box;
+}
+const hourOpts=(a,b)=>{const o=[];for(let i=a;i<=b;i++)o.push({v:i,label:i+':00'});return o;};
+function renderSettings(){
+  const el=$('#settings');el.textContent='';
+  el.append(h('div',{class:'set-top'},h('span',null,'入力内容はこのブラウザだけに保存されます'),h('button',{type:'button',class:'btn small',onclick:()=>bkOpen()},'バックアップ'),h('button',{type:'button',class:'btn small',onclick:()=>{const mem=S.members,qs=S.queues;S=clone(DEFAULTS);S.members=mem;S.queues=qs;save();renderSettings();recalc();}},'設定を初期値に戻す')));
+  const openF=selField('営業開始',hourOpts(0,13),()=>S.open,v=>{S.open=v;if(S.close-S.open<4){S.close=Math.min(24,S.open+4);closeF.sel.value=S.close;}qe.render();changed();});
+  const closeF=selField('営業終了',hourOpts(12,24),()=>S.close,v=>{S.close=v;if(S.close-S.open<4){S.open=Math.max(0,S.close-4);openF.sel.value=S.open;}qe.render();changed();});
+  const qe=queueEditor();
+  el.append(section('需要（キュー別）','電話・チャット・発信の件数・時間帯・目標',true,[
+    h('div',{class:'grid2'},openF.el,closeF.el),
+    h('div',{class:'sub-l'},'繁閑の時期'),seg([{v:'normal',label:'通常期'},{v:'peak',label:'繁忙期'},{v:'low',label:'閑散期'}],S.season,v=>{S.season=v;changed();},'繁閑の時期'),
+    h('div',{class:'grid3',style:'margin-top:10px'},
+      numField('通常期',()=>S.seasons.normal,v=>{S.seasons.normal=v;},{min:0,max:5,step:0.05,unit:'倍'}),
+      numField('繁忙期',()=>S.seasons.peak,v=>{S.seasons.peak=v;},{min:0,max:5,step:0.05,unit:'倍'}),
+      numField('閑散期',()=>S.seasons.low,v=>{S.seasons.low=v;},{min:0,max:5,step:0.05,unit:'倍'})),
+    h('div',{class:'sub-l'},'キュー'),qe,
+    h('p',{class:'help'},'実績のCSVは「データ取り込み」タブから入れられます。取り込んだキューは、曜日×30分ごとの実績平均がそのまま需要になります。')
+  ]));
+  el.append(section('シュリンケージ','会議・研修・欠勤の見込み',false,[
+    h('div',{class:'grid2'},
+      numField('その他のシュリンケージ',()=>S.shrink,v=>{S.shrink=v;},{min:0,max:60,step:1,unit:'%'}),
+      numField('欠勤・休暇率',()=>S.absence,v=>{S.absence=v;},{min:0,max:50,step:1,unit:'%'})),
+    h('p',{class:'help'},'休憩はシフトに組み込むので、シュリンケージには会議・研修・コーチングなどを入れます。欠勤率は、休む人を見込んで多めに配置するために使います。')
+  ]));
+  const wl=[['newbie','NEWBIE'],['grow','育成中'],['std','一人前'],['vet','ベテラン']];
+  el.append(section('成熟度の基準','基準AHT・FCR、NEWBIEの判定、時給',false,[
+    h('div',{class:'grid2'},
+      numField('基準AHT（一人前）',()=>S.aht,v=>{S.aht=v;},{min:30,max:3600,step:5,unit:'秒'}),
+      numField('基準FCR（一人前）',()=>S.fcr,v=>{S.fcr=v;},{min:1,max:100,step:1,unit:'%'}),
+      numField('未解決が再入電になる割合',()=>S.repeat,v=>{S.repeat=v;},{min:0,max:200,step:5,unit:'%'}),h('div'),
+      numField('NEWBIE（勤続が何か月未満）',()=>S.newbieM,v=>{S.newbieM=Math.round(v);},{min:0,max:36,step:1,unit:'か月'}),
+      numField('育成中（勤続が何か月未満）',()=>S.growM,v=>{S.growM=Math.round(v);},{min:0,max:120,step:1,unit:'か月'})),
+    h('p',{class:'help'},'生産性＝基準の実質AHT÷その人の実質AHT。実質AHT＝AHT×(1＋(1−FCR)×再入電の割合)。生産性0.85未満は育成中、1.10以上はベテランに区分します。'),
+    h('div',{class:'sub-l'},'成熟度ごとの時給（個別の時給を入れた人はそちらを優先）'),
+    h('div',{class:'grid4'},wl.map(([k,l])=>numField(l,()=>S.wages[k],v=>{S.wages[k]=v;},{min:900,max:8000,step:10})))
+  ]));
+  el.append(section('勤務・残業・有給','勤務の型、残業で穴を埋める、割増率、有給',false,[
+    h('div',{class:'grid2'},
+      selField('FTの勤務時間',[6,7,8].map(v=>({v:v,label:LG(v+'時間',v+' h')})),()=>S.ftHours,v=>{S.ftHours=v;changed();}).el,
+      numField('FTの週の出勤日数',()=>S.ftDays,v=>{S.ftDays=Math.round(v);},{min:1,max:6,step:1,unit:'日'}),
+      selField('PTの勤務時間',[3,4,5,6].map(v=>({v:v,label:LG(v+'時間',v+' h')})),()=>S.ptHours,v=>{S.ptHours=v;changed();}).el,
+      numField('PTの週の出勤日数（上限）',()=>S.ptDays,v=>{S.ptDays=Math.round(v);},{min:1,max:6,step:1,unit:'日'})),
+    h('div',{class:'sub-l'},'残業'),
+    checkField('足りない時間帯を、シフトの前後の残業で埋める',()=>S.otOn,v=>{S.otOn=v;}),
+    h('div',{class:'grid2',style:'margin-top:8px'},
+      numField('1日の残業上限',()=>S.otDay,v=>{S.otDay=v;},{min:0,max:4,step:0.5,unit:'時間'}),
+      numField('1人あたり週の残業上限',()=>S.otWeek,v=>{S.otWeek=v;},{min:0,max:15,step:0.5,unit:'時間'}),
+      numField('時間外の割増率',()=>S.otRate,v=>{S.otRate=v;},{min:25,max:100,step:1,unit:'%'}),
+      numField('深夜（22時〜5時）の割増率',()=>S.nightRate,v=>{S.nightRate=v;},{min:25,max:100,step:1,unit:'%'})),
+    h('div',{class:'sub-l'},'有給休暇'),
+    h('div',{class:'grid2'},
+      numField('FTの年間取得日数',()=>S.plFT,v=>{S.plFT=v;},{min:0,max:40,step:1,unit:'日'}),
+      numField('PTの年間取得日数',()=>S.plPT,v=>{S.plPT=v;},{min:0,max:40,step:1,unit:'日'})),
+    h('p',{class:'help'},'6時間を超える勤務には休憩1時間を自動で入れます。残業で6時間を超えるPTは延長しません（休憩が必要になるため）。割増は、1日8時間・週40時間を超えた分と、22時以降の分に付けます。月60時間超の50%は、週の上限を10時間以下にしておけば通常かかりません。36協定の上限（月45時間）にも注意してください。')
+  ]));
+  el.append(section('SME（サポートメンバー）','NEWBIEとの比率・受電割合・候補の条件',false,[
+    h('div',{class:'grid2'},
+      numField('SME1人が見るNEWBIE（目標）',()=>S.smeRatio,v=>{S.smeRatio=v;},{min:1,max:30,step:1,unit:'人'}),
+      numField('SME1人が見るNEWBIE（上限）',()=>S.smeMax,v=>{S.smeMax=v;},{min:1,max:50,step:1,unit:'人'}),
+      numField('NEWBIEがいる時間の受電割合',()=>S.smeShare,v=>{S.smeShare=v;},{min:0,max:100,step:5,unit:'%'}),
+      numField('SME手当（時給に上乗せ）',()=>S.smeAllow,v=>{S.smeAllow=v;},{min:0,max:3000,step:10,unit:'円'})),
+    h('div',{class:'sub-l'},'SME候補の条件'),
+    h('div',{class:'grid3'},
+      numField('勤続',()=>S.smeT,v=>{S.smeT=Math.round(v);},{min:0,max:240,step:1,unit:'か月以上'}),
+      numField('FCR',()=>S.smeF,v=>{S.smeF=v;},{min:0,max:100,step:1,unit:'%以上'}),
+      h('div',{class:'nf'},h('span',null,'AHT'),h('span',{class:'unit',style:'padding:8px 0'},'基準AHT以下')))
+  ]));
+  let svLab;
+  el.append(section('リーダー・SV','比率・最低配置・在籍人数・時給',false,[
+    h('div',{class:'sub-l',style:'margin-top:4px'},'リーダー'),
+    h('div',{class:'grid2'},
+      numField('リーダー1人が見るエージェント',()=>S.ldRatio,v=>{S.ldRatio=v;},{min:1,max:100,step:1,unit:'人'}),
+      numField('最低配置（常時）',()=>S.ldMin,v=>{S.ldMin=Math.round(v);},{min:0,max:20,step:1,unit:'人'}),
+      numField('在籍リーダー',()=>S.ldCount,v=>{S.ldCount=Math.round(v);},{min:0,max:100,step:1,unit:'人'}),
+      numField('時給',()=>S.ldWage,v=>{S.ldWage=v;},{min:900,max:8000,step:10,unit:'円'})),
+    h('div',{class:'sub-l'},'SV'),
+    h('div',{class:'row',style:'margin-bottom:8px;font-size:12.5px;color:var(--muted)'},'比率の基準',seg([{v:'agent',label:'エージェント数'},{v:'leader',label:'リーダー数'}],S.svBasis,v=>{S.svBasis=v;svLab.firstChild.textContent=tr(v==='leader'?'SV1人が見るリーダー':'SV1人が見るエージェント');changed();},'SV比率の基準')),
+    h('div',{class:'grid2'},
+      (svLab=numField(S.svBasis==='leader'?'SV1人が見るリーダー':'SV1人が見るエージェント',()=>S.svRatio,v=>{S.svRatio=v;},{min:1,max:200,step:1,unit:'人'})),
+      numField('最低配置（常時）',()=>S.svMin,v=>{S.svMin=Math.round(v);},{min:0,max:20,step:1,unit:'人'}),
+      numField('在籍SV',()=>S.svCount,v=>{S.svCount=Math.round(v);},{min:0,max:100,step:1,unit:'人'}),
+      numField('時給',()=>S.svWage,v=>{S.svWage=v;},{min:900,max:10000,step:10,unit:'円'})),
+    h('div',{class:'sub-l'},'間接スタッフ（QA・トレーナー・WFMなど）'),
+    h('div',{class:'grid2'},
+      numField('エージェント何人に1人',()=>S.indRatio,v=>{S.indRatio=v;},{min:1,max:500,step:1,unit:'人'}),
+      numField('1人あたりの月額',()=>S.indCost,v=>{S.indCost=v;},{min:0,max:3000000,step:1000,unit:'円'}))
+  ]));
+  el.append(section('収益とコスト','課金方式・単価・固定費',false,[
+    h('div',{class:'sub-l',style:'margin-top:4px'},'課金方式'),
+    seg([{v:'hour',label:'稼働時間で課金'},{v:'call',label:'件数で課金'}],S.revType,v=>{S.revType=v;qe.render();revBox.textContent='';revBox.append(revField());changed();},'課金方式'),
+    (revBox=h('div',{style:'margin-top:10px'},revField())),
+    h('div',{class:'grid2',style:'margin-top:10px'},
+      numField('法定福利費率',()=>S.benefit,v=>{S.benefit=v;},{min:0,max:40,step:0.5,unit:'%'}),
+      numField('月額固定費（家賃・システム等）',()=>S.fixed,v=>{S.fixed=v;},{min:0,max:100000000,step:10000,unit:'円'}))
+  ]));
+}
+let revBox=null;
+function revField(){return S.revType==='hour'?numField('エージェント稼働1時間あたりの単価',()=>S.revHour,v=>{S.revHour=v;},{min:0,max:50000,step:10,unit:'円'}):h('p',{class:'help',style:'margin:0'},'件数課金の単価は、キューごとに「需要（キュー別）」で設定します。');}
+
+/* ================= KPIs ================= */
+function renderKPIs(){
+  const k=$('#kpis');k.textContent='';
+  const need=Math.ceil(P.agentHeads-1e-9),diff=ST.heads-need;
+  const smeN=Math.ceil(P.smeHeads-1e-9),ldN=Math.ceil(P.ldHeads-1e-9),svN=Math.ceil(P.svHeads-1e-9);
+  const tile=(label,val,sub,cls,sm)=>h('div',{class:'kpi'+(cls?' '+cls:'')},h('div',{class:'k-l'},label),h('div',{class:'k-v'+(sm?' sm':'')},val),h('div',{class:'k-s'},sub));
+  const rm=SC.rMax,rmTxt=ST.nb===0?'—':rm===Infinity?'SME不在':one(rm)+'人';
+  const rmCls=rm===Infinity||rm>S.smeMax+1e-9?'bad':rm>S.smeRatio+1e-9?'mid':(rm>0?'good':null);
+  const lack=(ST.sme<smeN)||(S.ldCount<ldN)||(S.svCount<svN);
+  const outQ=S.queues.map((q,i)=>i).filter(i=>S.queues[i].type==='out'&&SC.qRes[i].week!=null);
+  const outTxt=outQ.length?LG('発信の達成率 ','Outbound completion ')+pct(outQ.reduce((a,i)=>a+SC.qRes[i].week*SC.qRes[i].vol,0)/Math.max(1,outQ.reduce((a,i)=>a+SC.qRes[i].vol,0))):'受電・チャットの加重平均';
+  const tgt=S.queues.filter(q=>q.type!=='out').reduce((a,q)=>Math.max(a,q.sl),0)/100;
+  k.append(
+    tile('必要なエージェント（在籍）',LG(need+'人',String(need)),LG('いま'+ST.heads+'人（'+sgn(diff)+'）','Now '+ST.heads+' ('+sgn(diff)+')'),diff<0?'bad':null),
+    tile('必要なSME・リーダー・SV',LG('SME '+smeN+'／LD '+ldN+'／SV '+svN,'SME '+smeN+' / LD '+ldN+' / SV '+svN),LG('いま '+ST.sme+'／'+S.ldCount+'／'+S.svCount,'Now '+ST.sme+' / '+S.ldCount+' / '+S.svCount),lack?'bad':null,true),
+    tile('SME1人あたりのNEWBIE（最大）',rmTxt,LG('目標'+S.smeRatio+'人・上限'+S.smeMax+'人','Target '+S.smeRatio+' · max '+S.smeMax),rmCls),
+    tile('予測サービスレベル（受電）',pct(SC.inSL),outTxt,SC.inSL<tgt-0.02?'bad':'good'),
+    tile('月間の営業利益',man(FS.profit),LG('利益率 '+pct(FS.margin)+'・残業 '+fmtH(FS.otH)+'h','Margin '+pct(FS.margin)+' · OT '+fmtH(FS.otH)+'h'),FS.profit<0?'bad':null));
+}
+
+/* ================= views ================= */
+const TABS=[['need','必要人数'],['schedule','シフト表'],['members','メンバー'],['analysis','需要の分析'],['data','データ取り込み'],['profit','収支']];
+const XV=['centers','report'];
+function renderTabs(){
+  const t=$('#tabs');t.textContent='';
+  TABS.forEach(([id,label])=>t.append(h('button',{type:'button',class:'tab',role:'tab','aria-selected':String(tab===id),onclick:()=>{if(location.hash.slice(1)===id){tab=id;renderTabs();renderView();}else location.hash=id;}},label)));
+  t.append(h('button',{type:'button',class:'btn small jump',onclick:()=>{const el=$('#settings');if(el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});}},'設定を変える ↓'));
+}
+function renderView(){
+  membersLive=null;
+  const v=$('#view');v.textContent='';
+  document.body.classList.toggle('wide',XV.indexOf(tab)>=0);
+  ({schedule:viewSchedule,profit:viewProfit,members:viewMembers,data:viewData,analysis:viewAnalysis,centers:viewCenters,report:viewReport}[tab]||viewNeed)(v);
+}
+function panel(title,cap){return h('div',{class:'panel'},h('h3',null,title),cap?h('p',{class:'cap'},cap):null);}
+async function saveFile(filename,data,mime){
+  const d=await downloadsPromise;
+  if(d)return d.save({filename:filename,data:data});
+  const blob=new Blob([data],{type:(mime||'text/plain')+';charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1500);
+}
+function offerDownload(btn,filename,getContent){
+  btn.hidden=false;
+  btn.addEventListener('click',async()=>{const label=btn.textContent;try{const fn=typeof filename==='function'?filename():filename;await saveFile(fn,getContent(),/\.json$/.test(fn)?'application/json':/\.csv$/.test(fn)?'text/csv':'text/plain');btn.textContent=tr('保存しました');setTimeout(()=>{btn.textContent=label;},2000);}catch(e){if(e&&e.code==='declined')return;btn.textContent=tr('保存できませんでした');setTimeout(()=>{btn.textContent=label;},2500);}});
+}
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());};
+const csvCell=v=>{const t=String(v==null?'':v);return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+const toCSV=rows=>'\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+const diffCell=v=>h('td',{class:v<0?'neg':v>0?'pos':null},sgn(v));
+const roleOf=p=>p.li==='SV'?'SV':p.li==='LD'?LG('リーダー','Leader'):p.sme?'SME':tr(BL[p.band]);
+const clsOf=p=>p.li==='SV'?'sv':p.li==='LD'?'ld':p.sme?'sme':String(p.band);
+
+function viewNeed(root){
+  const nS=R.nS,sf=S.seasons[S.season]||1;
+  const seasonName={normal:'通常期',peak:'繁忙期',low:'閑散期'}[S.season];
+  const p1=panel('曜日×時間帯の必要人数',LG('席にいるべきエージェントの実人数（30分ごと・成熟度と欠勤の見込み込み）。'+seasonName+'（×'+sf+'）','Agents who need to be in their seats (per 30 minutes, including proficiency and expected absence). '+tr(seasonName)+' (×'+sf+')'));
+  p1.append(seg([{v:-1,label:'合計'}].concat(S.queues.map((q,i)=>({v:i,label:q.name}))),hmQ,v=>{hmQ=v;renderView();},'表示するキュー'));
+  if(hmQ>=S.queues.length)hmQ=-1;
+  const cw=32,ch=30,lw=LANG==='en'?92:78,top=22,W=lw+nS*cw+4,H=top+7*ch+2;
+  const val=(d,k)=>hmQ<0?P.cell[d][k].heads:R.Q[hmQ].days[d].sl[k].floor/ST.p;
+  let max=1;for(let d=0;d<7;d++)for(let k=0;k<nS;k++)max=Math.max(max,val(d,k));
+  const svg=s('svg',{viewBox:'0 0 '+W+' '+H,style:'width:100%;min-width:'+W+'px;display:block;margin-top:10px',role:'img','aria-label':'曜日と時間帯ごとの必要人数'});
+  for(let k=0;k<nS;k+=2)svg.append(s('text',{x:lw+k*cw+2,y:14,class:'ax'},slotLabel(k)));
+  for(let d=0;d<7;d++){
+    const y=top+d*ch;svg.append(s('text',{x:lw-8,y:y+ch/2+4,class:'ax ax-e'},dayLabel(d)));
+    if(!R.open[d]){svg.append(s('rect',{x:lw,y:y+1,width:nS*cw-2,height:ch-2,rx:4,class:'hm-bg'}),s('text',{x:lw+nS*cw/2,y:y+ch/2+4,class:'hm-t'},'休業'));continue;}
+    for(let k=0;k<nS;k++){
+      const v=val(d,k),c=P.cell[d][k],op=v>0?0.08+0.92*v/max:0;
+      const r=s('rect',{x:lw+k*cw+1,y:y+1,width:cw-2,height:ch-2,rx:4,class:v>0?'hm':'hm-bg',style:v>0?'fill-opacity:'+op.toFixed(3):null});
+      const parts=S.queues.map((q,qi)=>{const x=R.Q[qi].days[d].sl[k];return x.v>0?LG(q.name+Math.round(x.v)+'件',tr(q.name)+' '+Math.round(x.v)):null;}).filter(Boolean).join(LG('・',', '));
+      r.append(s('title',null,LG(DOW[d]+'曜 '+slotLabel(k)+'〜 '+(parts||'需要なし')+'／必要'+Math.ceil(v)+'人／うちNEWBIE約'+one(c.nb)+'人／SME'+c.sme+'・リーダー'+c.ld+'・SV'+c.sv,DOW_EN[d]+' '+slotLabel(k)+'– '+(parts||'no demand')+' / need '+Math.ceil(v)+' / NEWBIEs ~'+one(c.nb)+' / SME '+c.sme+' · Leader '+c.ld+' · SV '+c.sv)));
+      svg.append(r);if(v>0)svg.append(s('text',{x:lw+k*cw+cw/2,y:y+ch/2+4,class:'hm-t'+(op>0.58?' hi':''),'pointer-events':'none'},String(Math.ceil(v))));
+    }
+  }
+  p1.append(h('div',{class:'scroll-x'},svg));
+  const pk=P.peak;
+  p1.append(h('p',{class:'note'},LG('合計のピークは'+DOW[pk.d]+'曜 '+slotLabel(pk.k)+'〜で、'+Math.ceil(pk.v)+'人。マスにカーソルを合わせると、キュー別の件数とSME・リーダー・SVの必要数も見られます。','The total peak is '+DOW_EN[pk.d]+' '+slotLabel(pk.k)+', with '+Math.ceil(pk.v)+' people. Hover over a cell to see volume by queue and the SMEs, leaders and SVs needed.')));
+  const dl1=h('button',{type:'button',class:'btn small',style:'margin-top:10px'},'必要人数をCSVで保存');p1.append(dl1);
+  offerDownload(dl1,'wfm-required.csv',()=>{const head=['日付','曜日','時間帯'].map(tr);S.queues.forEach(q=>{head.push(tr(q.name)+LG(' 件数',' volume'),tr(q.name)+LG(' 必要人数',' required'));});head.push(...['必要人数（合計・実人数）','必要SME','必要リーダー','必要SV'].map(tr));const rows=[head];const wd=weekDates();for(let d=0;d<7;d++){if(!R.open[d])continue;for(let k=0;k<nS;k++){const r=[wd[d].toISOString().slice(0,10),dw(d),slotLabel(k)];R.Q.forEach(o=>{const x=o.days[d].sl[k];r.push(Math.round(x.v),one(x.n));});const c=P.cell[d][k];r.push(Math.ceil(c.heads),c.sme,c.ld,c.sv);rows.push(r);}}return toCSV(rows);});
+  root.append(p1);
+  /* summary */
+  const need=Math.ceil(P.agentHeads-1e-9),smeN=Math.ceil(P.smeHeads-1e-9),ldN=Math.ceil(P.ldHeads-1e-9),svN=Math.ceil(P.svHeads-1e-9);
+  const p2=panel('必要人数のまとめ','いまの在籍の構成（FT・PT比、成熟度）のまま運営した場合の理論値。');
+  const tb=h('tbody',null,h('tr',null,h('td',null,'エージェント（SME含む）'),h('td',null,one(P.agentFTE)),h('td',null,need+'人'),h('td',null,ST.heads+'人'),diffCell(ST.heads-need)));
+  S.queues.forEach((q,qi)=>{const fte=P.qH[qi]/ST.p/ST.ftW,cap=ST.skCap[qi],capFte=cap.std/ST.ftW;tb.append(h('tr',{class:'inner'},h('td',null,h('span',{class:'dot cq-'+qi}),tr(q.name)+LG('（'+QT[q.type]+'）',' ('+tr(QT[q.type])+')')),h('td',null,one(fte)),h('td',null,'—'),h('td',null,LG('スキル保有'+cap.heads+'人',cap.heads+' with skill')),h('td',{class:capFte<P.qH[qi]/ST.ftW?'neg':null},capFte<P.qH[qi]/ST.ftW?'保有者が不足':'OK')));});
+  tb.append(h('tr',{class:'inner'},h('td',null,'うちSME'),h('td',null,one(P.smeH/ST.ftW)),h('td',null,smeN+'人'),h('td',null,ST.sme+'人'),diffCell(ST.sme-smeN)));
+  tb.append(h('tr',null,h('td',null,'リーダー'),h('td',null,one(P.ldFTE)),h('td',null,ldN+'人'),h('td',null,S.ldCount+'人'),diffCell(S.ldCount-ldN)));
+  tb.append(h('tr',null,h('td',null,'SV'),h('td',null,one(P.svFTE)),h('td',null,svN+'人'),h('td',null,S.svCount+'人'),diffCell(S.svCount-svN)));
+  tb.append(h('tr',null,h('td',null,'間接スタッフ'),h('td',null,'—'),h('td',null,P.indHeads+'人'),h('td',null,'—'),h('td',null,'—')));
+  tb.append(h('tr',{class:'sum'},h('td',null,'合計'),h('td',null,'—'),h('td',null,(need+ldN+svN+P.indHeads)+'人'),h('td',null,'—'),h('td',null,'—')));
+  p2.append(h('div',{class:'scroll-x'},h('table',{class:'data'},h('thead',null,h('tr',null,h('th',null,'役割'),h('th',null,'必要FTE'),h('th',null,'必要な在籍'),h('th',null,'いまの在籍'),h('th',null,'過不足'))),tb)));
+  p2.append(h('p',{class:'note'},LANG==='en'?'Average team productivity is '+ST.p.toFixed(2)+' (proficient standard = 1.00). “Not enough skilled staff” on a queue row means that even if everyone with that skill worked only that queue, it would not cover the workload. Multi-skilled people are assigned to whichever queue is short in each slot, so check the actual gaps on the “Schedule” tab.':'チームの平均生産性は、基準の一人前を1.00として '+ST.p.toFixed(2)+'。キューの行の「保有者が不足」は、そのスキルを持つ人が全員そのキューだけを担当しても必要量に届かないという意味です。複数スキルの人は時間帯ごとに足りないキューへ割り振るので、実際の過不足は「シフト表」で確認してください。'));
+  root.append(p2);
+  const p3=panel('成熟度別の内訳','「一人前換算の時給」は、時給÷生産性。安い時給でも生産性が低いと、成果1単位あたりのコストは高くなります。');
+  const tb3=h('tbody');
+  [0,1,2,3].forEach(b=>{const n=ST.bc[b];if(!n)return;tb3.append(h('tr',null,h('td',null,h('span',{class:'dot c-'+b}),BL[b]),h('td',null,n+'人'),h('td',null,Math.round(ST.ba[b]/n)+'秒'),h('td',null,Math.round(ST.bf[b]/n)+'%'),h('td',null,(ST.bw[b]/n).toFixed(2)),h('td',null,yen(ST.bwage[b]/ST.bw[b]))));});
+  const sm=M.filter(m=>m.sme);
+  if(sm.length){const n=sm.length,aw=sm.reduce((a,m)=>a+m.w,0)/n;tb3.append(h('tr',null,h('td',null,h('span',{class:'dot c-sme'}),'SME'),h('td',null,n+'人'),h('td',null,Math.round(sm.reduce((a,m)=>a+m.a,0)/n)+'秒'),h('td',null,Math.round(sm.reduce((a,m)=>a+m.f,0)/n)+'%'),h('td',null,aw.toFixed(2)+LG('（受電時）',' (on calls)')),h('td',null,yen(sm.reduce((a,m)=>a+m.wage,0)/n/aw))));}
+  p3.append(h('div',{class:'scroll-x'},h('table',{class:'data'},h('thead',null,h('tr',null,h('th',null,'成熟度'),h('th',null,'人数'),h('th',null,'平均AHT'),h('th',null,'平均FCR'),h('th',null,'平均生産性'),h('th',null,'一人前換算の時給'))),tb3)));
+  root.append(p3);
+  if(!SENS){SENS=[];for(let t=60;t<=95;t+=5){const Rq=computeReq(t),Pp=plan(Rq,ST),F=financePlan(Rq,Pp,ST);SENS.push({t:t,heads:Math.ceil(Pp.agentHeads-1e-9),profit:F.profit});}}
+  const p4=panel('サービスレベル目標を変えると','電話・チャットの目標をそろえて変えた場合の、必要エージェント数と月間の営業利益（必要人数ぴったりで組めた場合の概算）。');
+  const sw=600,sh=210,base=150,bw=sw/SENS.length;let mx=1;SENS.forEach(x=>{if(x.heads>mx)mx=x.heads;});
+  const curT=S.queues.find(q=>q.type!=='out');let near=SENS[0];if(curT)SENS.forEach(x=>{if(Math.abs(x.t-curT.sl)<Math.abs(near.t-curT.sl))near=x;});
+  const sv=s('svg',{viewBox:'0 0 '+sw+' '+sh,style:'width:100%;max-width:720px;min-width:480px;display:block',role:'img','aria-label':'サービスレベル目標と必要人数・利益'});
+  SENS.forEach((x,i)=>{const bh=x.heads/mx*(base-28),cx=i*bw+bw/2;sv.append(s('rect',{x:i*bw+10,y:base-bh,width:bw-20,height:bh,rx:4,class:'sens-b'+(x===near?' cur':'')}),s('text',{x:cx,y:base-bh-6,class:'sens-v'},x.heads+'人'),s('text',{x:cx,y:base+18,class:'ax ax-m'},x.t+'%'),s('text',{x:cx,y:base+40,class:'sens-p '+(x.profit<0?'neg':'pos')},man(x.profit)));});
+  sv.append(s('text',{x:4,y:sh-4,class:'ax'},'下段：月間の営業利益'));
+  p4.append(h('div',{class:'scroll-x'},sv));
+  root.append(p4);
+}
+
+function viewSchedule(root){
+  const openDays=DOW.map((x,i)=>R.open[i]?i:-1).filter(i=>i>=0);
+  const wk=panel('対象週','この週の日付で、希望休（日付指定）を反映します。');
+  const di=h('input',{type:'date',value:S.weekStart,'aria-label':'対象週の開始日',style:'max-width:180px'});
+  di.addEventListener('change',()=>{const v=di.value;if(!v)return;const p=v.split('-').map(Number),dt=new Date(Date.UTC(p[0],p[1]-1,p[2])),wdy=(dt.getUTCDay()+6)%7;dt.setUTCDate(dt.getUTCDate()-wdy);S.weekStart=dt.toISOString().slice(0,10);save();recalc();});
+  wk.append(h('div',{class:'row'},di,h('span',{class:'note',style:'margin:0'},dayLabel(0)+LG('〜',' – ')+dayLabel(6)+LG('（月曜始まりにそろえます）',' (weeks start on Monday)'))));
+  root.append(wk);
+  if(!openDays.length){root.append(panel('営業日がありません','どのキューにも需要がありません。'));return;}
+  if(!R.open[curDay])curDay=openDays[0];
+  const d=curDay,nS=SC.nS;
+  /* hints */
+  {
+    const ph=panel('改善のヒント',null);const add2=(cls,t)=>ph.append(h('p',{class:'hint '+cls},t));
+    const need=Math.ceil(P.agentHeads-1e-9);
+    S.queues.forEach((q,qi)=>{
+      const res=SC.qRes[qi];if(res.week==null)return;
+      const tg=q.type==='out'?0.95:q.sl/100;const cnt=[];for(let k=0;k<nS;k++){let c=0;openDays.forEach(dd=>{const v=res.days[dd].sl[k];if(v!=null&&v<tg-0.005)c++;});cnt.push(c);}
+      const ranges=[];for(let k=0;k<nS;k++){if(cnt[k]>=2){let e=k,m=cnt[k];while(e+1<nS&&cnt[e+1]>=2){e++;m=Math.max(m,cnt[e]);}ranges.push(slotLabel(k)+'–'+slotLabel(e+1)+LG('（'+m+'日）',' ('+m+' days)'));k=e;}}
+      const lab=q.type==='out'?LG('発信の達成率','outbound completion'):LG('サービスレベル','service level');
+      if(ranges.length){const capShort=ST.skCap[qi].std<P.qH[qi];add2('warn',LANG==='en'?tr(q.name)+': '+lab+' falls below target every week in '+ranges.join(', ')+'. '+(capShort?'Not enough people have the '+tr(q.name)+' skill. Add or train people with this skill.':ST.heads<need?'Total headcount is too low.':'Headcount and skills are sufficient in theory, so the shift shapes do not match the demand curve. Adding short PT shifts in these slots or raising the overtime cap should help.'):q.name+'：'+lab+'が毎週くり返し目標を下回る時間帯 '+ranges.join('、')+'。'+(capShort?q.name+'のスキルを持つ人が足りません。スキルを持つ人を増やすか育成してください。':ST.heads<need?'人数そのものが足りていません。':'人数とスキルは理論上足りているので、シフトの形が需要の波に合っていません。この時間帯に入れる短時間のPTを増やすか、残業の上限を見直すと埋まりやすくなります。'));}
+      else add2('ok',LG(q.name+'：週の'+lab+'は'+pct(res.week)+'で、くり返し目標を下回る時間帯はありません。',tr(q.name)+': weekly '+lab+' is '+pct(res.week)+', with no slots repeatedly below target.'));
+    });
+    const nbTotal=SC.agents.filter(p=>p.nb).length;
+    if(!nbTotal)add2('','NEWBIEがいないので、SMEはすべての時間帯で通常どおり受電しています。');
+    else if(!SC.smes.length)add2('warn',LG('NEWBIEが'+nbTotal+'人いますが、SMEが設定されていません。「メンバー」でSMEを指定してください（候補'+ST.cand+'人）。','There are '+nbTotal+' NEWBIEs but no SMEs. Assign SMEs on the “Members” tab ('+ST.cand+' candidates).'));
+    else if(LANG==='en'){let t='While NEWBIEs are in, NEWBIEs per SME peak at '+(SC.rMax===Infinity?'(no SME)':one(SC.rMax))+' (target '+S.smeRatio+', max '+S.smeMax+').';
+      if(SC.rRed>0)t+=' Over the maximum in '+SC.rRed+' slots a week'+(SC.noSme?' (no SME in '+SC.noSme+')':'')+'.';
+      t+=SC.rOver>0?' Over target in '+SC.rOver+' slots a week; '+(SC.smeZero?'with '+SC.smeZero+' SMEs (now '+SC.smes.length+') it stays within target.':'add SMEs or spread out NEWBIE shifts.'):' Within target in every time slot.';
+      add2(SC.rRed>0?'warn':SC.rOver>0?'mid':'ok',t);}
+    else{let t='NEWBIEがいる時間帯の、SME1人あたりのNEWBIEは最大'+(SC.rMax===Infinity?'（SME不在）':one(SC.rMax)+'人')+'（目標'+S.smeRatio+'人・上限'+S.smeMax+'人）。';
+      if(SC.rRed>0)t+='上限超えが週'+SC.rRed+'コマ'+(SC.noSme?'（うちSME不在'+SC.noSme+'コマ）':'')+'。';
+      t+=SC.rOver>0?'目標超えは週'+SC.rOver+'コマで、'+(SC.smeZero?'SMEを'+SC.smeZero+'人（いま'+SC.smes.length+'人）にすると目標内に収まります。':'SMEを増やすか、NEWBIEの出勤を分散させる必要があります。'):'すべての時間帯で目標内です。';
+      add2(SC.rRed>0?'warn':SC.rOver>0?'mid':'ok',t);}
+    if(SC.ldShort>0)add2('warn',LG('リーダーが足りない時間帯が週'+SC.ldShort+'コマ。'+(SC.ldZero?'リーダーを'+SC.ldZero+'人（いま'+S.ldCount+'人）にすると解消します。':''),'Leaders are short in '+SC.ldShort+' slots a week.'+(SC.ldZero?' '+SC.ldZero+' leaders (now '+S.ldCount+') would fix it.':'')));
+    if(SC.svShort>0)add2('warn',LG('SVが足りない時間帯が週'+SC.svShort+'コマ。'+(SC.svZero?'SVを'+SC.svZero+'人（いま'+S.svCount+'人）にすると解消します。':''),'SVs are short in '+SC.svShort+' slots a week.'+(SC.svZero?' '+SC.svZero+' SVs (now '+S.svCount+') would fix it.':'')));
+    if(!SC.ldShort&&!SC.svShort)add2('ok','リーダーとSVは、すべての時間帯で比率どおりに配置できています。');
+    if(S.otOn)add2(FS.otH>0?'mid':'',LG('残業で埋めた時間は月'+fmtH(FS.otH)+'時間（割増の対象'+fmtH(FS.premH)+'時間）。'+(FS.otH>0?'割増分の人件費は月'+man(FS.premCost)+'です。':''),'Overtime filled '+fmtH(FS.otH)+' hours a month ('+fmtH(FS.premH)+' hours at premium rates).'+(FS.otH>0?' The premium costs '+man(FS.premCost)+' a month.':'')));
+    const offN=SC.people.filter(p=>p.offSet.size).length;
+    if(offN)add2(SC.offShort?'mid':'',LG('この週の希望休は'+offN+'人ぶん反映しています。'+(SC.offShort?'希望休のため契約日数に届かないFTが'+SC.offShort+'人います。':''),'Day-off requests applied this week: '+offN+'.'+(SC.offShort?' '+SC.offShort+' FT staff fall short of their contracted days because of them.':'')));
+    root.append(ph);
+  }
+  const p1=panel('日別のシフト','配置（青い線）が必要（灰色の棒）を上回っていればOK。キューごとの行は、その時間帯のサービスレベル（発信は達成率）です。');
+  p1.append(h('div',{class:'row'},seg(DOW.map((x,i)=>({v:i,label:dayLabel(i)+(R.open[i]?'':LG(' 休',' (closed)')),disabled:!R.open[i]})),d,v=>{curDay=v;renderView();},'曜日'),
+    h('span',{style:'margin-inline-start:auto;font-size:12.5px;color:var(--muted)'},'色分け'),seg([{v:'band',label:'成熟度'},{v:'queue',label:'担当キュー'}],colorMode,v=>{colorMode=v;renderView();},'色分け')));
+  const order=p=>p.li==='SV'?0:p.li==='LD'?1:p.sme?2:3;
+  const people=SC.svs.concat(SC.leaders,SC.smes,SC.agents).filter(p=>p.sh[d]).sort((a,b)=>order(a)-order(b)||a.sh[d].s-b.sh[d].s||(a.band||0)-(b.band||0)||(a.id<b.id?-1:1));
+  const cnt=lst=>lst.filter(p=>p.sh[d]).length;let nbIn=0;SC.agents.forEach(p=>{if(p.nb&&p.sh[d])nbIn++;});
+  p1.append(h('div',{class:'stat'},
+    S.queues.map((q,qi)=>{const a=SC.qRes[qi].days[d].avg;return a==null?null:h('div',null,tr(q.name)+(q.type==='out'?LG('（達成率）',' (completion)'):''),h('b',{class:a<(q.type==='out'?0.95:q.sl/100)-0.005?'bad':null},pct(a)));}),
+    h('div',null,'出勤',h('b',null,LG('エージェント'+cnt(SC.agents)+'（NEWBIE'+nbIn+'）・SME'+cnt(SC.smes)+'・LD'+cnt(SC.leaders)+'・SV'+cnt(SC.svs),'Agents '+cnt(SC.agents)+' (NEWBIE '+nbIn+') · SME '+cnt(SC.smes)+' · LD '+cnt(SC.leaders)+' · SV '+cnt(SC.svs))))));
+  p1.append(h('div',{class:'legend'},
+    h('span',null,h('span',{class:'lg',style:'background:var(--req)'}),'必要（一人前換算）'),h('span',null,h('span',{class:'lg',style:'background:var(--accent);height:3px'}),'配置（一人前換算）'),
+    colorMode==='band'?BL.map((l,i)=>h('span',null,h('span',{class:'lg c-'+i}),l)):S.queues.map((q,i)=>h('span',null,h('span',{class:'lg cq-'+i}),q.name)),
+    colorMode==='band'?h('span',null,h('span',{class:'lg c-sme'}),'SME'):null,h('span',null,h('span',{class:'lg c-ld'}),'リーダー'),h('span',null,h('span',{class:'lg c-sv'}),'SV'),
+    h('span',null,h('span',{class:'lg',style:'border:2px dashed var(--short);background:transparent;height:12px'}),'残業')));
+  const nq=S.queues.length,x0=132,cw=28,W=x0+nS*cw+6,top=18,chartH=130,rowsTop=top+chartH+12,rH=20,nRows=nq+3,gTop=rowsTop+rH*nRows+14,rowH=22,H=gTop+people.length*rowH+8;
+  const svg=s('svg',{viewBox:'0 0 '+W+' '+H,style:'width:100%;min-width:'+W+'px;display:block',role:'img','aria-label':'必要人数と配置、個人別のシフト'});
+  for(let k=0;k<=nS;k+=2){svg.append(s('line',{x1:x0+k*cw,y1:top-4,x2:x0+k*cw,y2:H-4,class:'grid-l'}));if(k<nS)svg.append(s('text',{x:x0+k*cw+3,y:11,class:'ax'},slotLabel(k)));}
+  const Ct=k=>S.queues.reduce((a,q,qi)=>a+SC.C[qi][d][k],0);
+  let ymax=1;for(let k=0;k<nS;k++)ymax=Math.max(ymax,SC.TT[d][k],Ct(k));ymax*=1.12;
+  const Y=v=>top+chartH-v/ymax*chartH;
+  for(let k=0;k<nS;k++){const T=SC.TT[d][k];const r=s('rect',{x:x0+k*cw+3,y:Y(T),width:cw-6,height:top+chartH-Y(T),rx:2,class:'req'});r.append(s('title',null,LG(slotLabel(k)+'〜 必要'+one(T)+'／配置'+one(Ct(k))+'（一人前換算）',slotLabel(k)+'– required '+one(T)+' / staffed '+one(Ct(k))+' (proficient-equivalent)')));svg.append(r);}
+  let path='M'+x0+' '+Y(Ct(0)).toFixed(1);for(let k=0;k<nS;k++)path+=' L'+(x0+k*cw)+' '+Y(Ct(k)).toFixed(1)+' L'+(x0+(k+1)*cw)+' '+Y(Ct(k)).toFixed(1);
+  svg.append(s('path',{d:path,class:'cov'}));
+  svg.append(s('text',{x:x0-8,y:top+8,class:'ax ax-e'},one(ymax/1.12)),s('text',{x:x0-8,y:top+chartH,class:'ax ax-e'},'0'),s('text',{x:4,y:top+chartH/2,class:'ax'},'人数（合計）'));
+  const rowLabel=(i,t)=>svg.append(s('text',{x:4,y:rowsTop+i*rH+14,class:'ax'},t));
+  S.queues.forEach((q,qi)=>{rowLabel(qi,tr(q.name)+(q.type==='out'?LG(' 達成率',' compl.'):' SL'));const tg=q.type==='out'?0.95:q.sl/100;
+    for(let k=0;k<nS;k++){const v=SC.qRes[qi].days[d].sl[k];const cx=x0+k*cw+cw/2;const t=s('text',{x:cx,y:rowsTop+qi*rH+14,class:'sv-n'+(v!=null&&v<tg-0.005?(v<tg-0.15?' bad':' mid'):'')},v==null?'—':String(Math.round(v*100)));t.append(s('title',null,LG(q.name+' '+slotLabel(k)+'〜 必要'+one(SC.T[qi][d][k])+'／配置'+one(SC.C[qi][d][k])+'（一人前換算）',tr(q.name)+' '+slotLabel(k)+'– required '+one(SC.T[qi][d][k])+' / staffed '+one(SC.C[qi][d][k])+' (proficient-equivalent)')));svg.append(t);}});
+  rowLabel(nq,'NEWBIE÷SME');rowLabel(nq+1,'リーダー 配置/必要');rowLabel(nq+2,'SV 配置/必要');
+  for(let k=0;k<nS;k++){
+    const cx=x0+k*cw+cw/2,r=SC.ratio[d][k];
+    const t1=s('text',{x:cx,y:rowsTop+nq*rH+14,class:'sv-n'+(r==null?'':r>S.smeMax+1e-9?' bad':r>S.smeRatio+1e-9?' mid':'')},r==null?'—':r===Infinity?'×':one(r));t1.append(s('title',null,LG(slotLabel(k)+' NEWBIE'+SC.NB[d][k]+'人／SME'+SC.X[d][k]+'人（必要'+SC.smeT[d][k]+'人）',slotLabel(k)+' NEWBIE '+SC.NB[d][k]+' / SME '+SC.X[d][k]+' (need '+SC.smeT[d][k]+')')));svg.append(t1);
+    const a=SC.LDC[d][k],b=SC.ldT[d][k];svg.append(s('text',{x:cx,y:rowsTop+(nq+1)*rH+14,class:'sv-n'+(a<b?' bad':'')},a+'/'+b));
+    const a2=SC.SVC[d][k],b2=SC.svT[d][k];svg.append(s('text',{x:cx,y:rowsTop+(nq+2)*rH+14,class:'sv-n'+(a2<b2?' bad':'')},a2+'/'+b2));
+  }
+  people.forEach((p,i)=>{
+    const y=gTop+i*rowH,sh=p.sh[d],c=clsOf(p),isStaff=p.li==='SV'||p.li==='LD';
+    svg.append(s('text',{x:4,y:y+15,class:'g-lab'},(p.name||p.id).slice(0,6)),s('text',{x:70,y:y+15,class:'g-lab2'},roleOf(p)+(isStaff?'':' '+p.type)));
+    if(colorMode==='queue'&&!isStaff){
+      let k=sh.s;while(k<sh.s+sh.len){const q=p.al[d][k];let e=k;while(e+1<sh.s+sh.len&&p.al[d][e+1]===q)e++;if(q>=0)svg.append(s('rect',{x:x0+k*cw+(k===sh.s?1:0),y:y+3,width:(e-k+1)*cw-(k===sh.s?1:0)-(e===sh.s+sh.len-1?1:0),height:rowH-6,rx:k===sh.s||e===sh.s+sh.len-1?4:0,class:'bq-'+q}));k=e+1;}
+    }else svg.append(s('rect',{x:x0+sh.s*cw+1,y:y+3,width:sh.len*cw-2,height:rowH-6,rx:4,class:'b-'+c}));
+    if(sh.brk)svg.append(s('rect',{x:x0+sh.bA*cw,y:y+5,width:sh.brk*cw,height:rowH-10,rx:2,class:'brk'}));
+    if(sh.len>sh.base){svg.append(s('rect',{x:x0+sh.s*cw+1,y:y+2,width:sh.len*cw-2,height:rowH-4,rx:5,class:'otm'}));}
+    svg.append(s('text',{x:x0+sh.s*cw+6,y:y+15,class:'bar-t'+(c==='sme'&&colorMode==='band'||c==='ld'||c==='sv'?' '+c:'')},slotLabel(sh.s)+'–'+slotLabel(sh.s+sh.len)+(sh.len>sh.base?LG('（残業'+((sh.len-sh.base)/2)+'h）',' (OT '+((sh.len-sh.base)/2)+'h)'):'')));
+  });
+  p1.append(h('div',{class:'scroll-x'},svg));
+  p1.append(h('p',{class:'note'},'「担当キュー」で色分けすると、複数スキルの人がどの時間にどのキューへ回っているかが見えます。点線の枠は残業を含むシフト。「NEWBIE÷SME」は黄色が目標超え、赤が上限超え、×はSME不在。'));
+  root.append(p1);
+  const p2=panel('週間シフト表','FTは契約日数どおり、PTは足りない時間帯にだけ入れています。青字は希望休、赤字は残業。');
+  const rows=SC.svs.concat(SC.leaders,SC.smes,SC.agents.slice().sort((a,b)=>a.band-b.band||(a.type<b.type?-1:a.type>b.type?1:0)||(a.id<b.id?-1:1)));
+  const tb=h('tbody');
+  rows.forEach(p=>{
+    const hh=hoursOf(p),isStaff=p.li==='SV'||p.li==='LD';
+    tb.append(h('tr',{class:hh.days?null:'idle'},
+      h('td',null,h('span',{class:'dot c-'+clsOf(p)}),(p.name||p.id)+' ',h('span',{style:'color:var(--muted)'},roleOf(p)+(isStaff?'':LG('・',' · ')+p.type+LG('・',' · ')+p.sk.map(i=>S.queues[i]?tr(S.queues[i].name):'').join('/')))),
+      DOW.map((x,dd)=>{const sh=p.sh[dd];if(!sh)return p.offSet&&p.offSet.has(dd)?h('td',{class:'req-off'},'希望休'):h('td',{class:'off'},R.open[dd]?'休':'—');return h('td',{title:sh.brk?LG('休憩 ','Break ')+slotLabel(sh.bA)+'–'+slotLabel(sh.bA+sh.brk):null},slotLabel(sh.s)+'–'+slotLabel(sh.s+sh.len),sh.len>sh.base?h('span',{class:'ot'},'+'+((sh.len-sh.base)/2)+'h'):null);}),
+      h('td',null,hh.days?fmtH(hh.work)+'h':'割当なし')));
+  });
+  p2.append(h('div',{class:'scroll-x'},h('table',{class:'roster'},h('thead',null,h('tr',null,h('th',null,'メンバー'),DOW.map((x,i)=>h('th',null,dayLabel(i))),h('th',null,'週の勤務'))),tb)));
+  const dl=h('button',{type:'button',class:'btn small',style:'margin-top:12px'},'シフト表をCSVで保存');p2.append(dl);
+  const wd=weekDates();
+  offerDownload(dl,'wfm-schedule-'+S.weekStart+'.csv',()=>{const out=[['名前','役割','契約','スキル'].map(tr).concat(DOW.map((x,i)=>wd[i].toISOString().slice(0,10)+LG('（'+x+'）',' ('+DOW_EN[i]+')'))).concat(['週の勤務時間','うち残業'].map(tr))];rows.forEach(p=>{const hh=hoursOf(p);out.push([p.name||p.id,roleOf(p),p.type,(p.li==='SV'||p.li==='LD')?'':p.sk.map(i=>S.queues[i]?tr(S.queues[i].name):'').join('/')].concat(DOW.map((x,dd)=>{const sh=p.sh[dd];if(!sh)return tr(p.offSet&&p.offSet.has(dd)?'希望休':'休');return slotLabel(sh.s)+'-'+slotLabel(sh.s+sh.len)+(sh.brk?LG('（休憩',' (break ')+slotLabel(sh.bA)+'-'+slotLabel(sh.bA+sh.brk)+LG('）',')'):'')+(sh.len>sh.base?LG('（残業',' (OT ')+(sh.len-sh.base)/2+LG('h）','h)'):'');})).concat([hh.work,hh.extra]));});return toCSV(out);});
+  root.append(p2);
+}
+
+/* ================= members ================= */
+function viewMembers(root){
+  const p1=panel('成熟度のまとめ','勤続・AHT・FCRから、一人ひとりの成熟度と生産性を出し、シフトに反映しています。生産性は「基準AHT・基準FCRの一人前」を1.00とした値です。');
+  const chips=h('div',{class:'bandrow'});p1.append(chips);
+  p1.append(h('div',{class:'whatif'},h('b',null,'試算：NEWBIEが増えたら'),
+    numField('追加するNEWBIE',()=>S.addNewbies,v=>{S.addNewbies=Math.round(v);},{min:0,max:200,step:1,unit:'人'}),
+    numField('そのAHT',()=>S.newbieA,v=>{S.newbieA=v;},{min:30,max:3600,step:5,unit:'秒'}),
+    numField('そのFCR',()=>S.newbieF,v=>{S.newbieF=v;},{min:0,max:100,step:1,unit:'%'})));
+  p1.append(h('p',{class:'note'},LG('追加したNEWBIEは「'+S.queues[0].name+'」スキルのFTとしてシフトに入ります（メンバー一覧には加わりません）。','Added NEWBIEs join the schedule as FT staff with the “'+tr(S.queues[0].name)+'” skill (they are not added to the member list).')));
+  root.append(p1);
+  const p2=panel('メンバー一覧','入力すると、すぐにシフトへ反映されます。スキルは押して切り替え。希望休は「水」のような曜日（毎週）か「11/12」のような日付で入れます。');
+  const bar=h('div',{class:'row',style:'margin-bottom:10px'},
+    h('button',{type:'button',class:'btn small',onclick:()=>{S.members.push({n:LG('新メンバー','New member'),t:0,a:S.newbieA,f:S.newbieF,c:'FT',sme:false,sk:[S.queues[0].id],off:'',wage:null});changed();renderView();}},'＋ メンバーを追加'),
+    h('button',{type:'button',class:'btn small',onclick:()=>{let n=0;S.members.forEach(m=>{if(memberInfo(m).cand){m.sme=true;n++;}});flash=n?LG(n+'人をSMEにしました。','Made '+n+' people SMEs.'):LG('条件を満たす候補はいませんでした。','No candidates met the criteria.');changed();renderView();}},'SME候補をSMEにする'),
+    h('button',{type:'button',class:'btn small',onclick:()=>{location.hash='data';}},'CSVから取り込む'),
+    h('button',{type:'button',class:'btn small',onclick:()=>{S.members=sampleMembers();flash=LG('サンプルのメンバーに戻しました。','Restored the sample members.');changed();renderView();}},'サンプルに戻す'));
+  const dl=h('button',{type:'button',class:'btn small'},'CSVで保存');bar.append(dl);
+  offerDownload(dl,'wfm-members.csv',()=>toCSV([['名前','勤続（か月）','AHT（秒）','FCR（%）','契約','SME','スキル','希望休','時給'].map(tr)].concat(S.members.map(m=>[m.n,m.t,m.a,m.f,m.c,m.sme?'SME':'',(m.sk||[]).map(id=>{const i=qIndex(id);return i>=0?S.queues[i].name:'';}).filter(Boolean).join('|'),m.off||'',m.wage||'']))));
+  p2.append(bar);
+  if(flash){p2.append(h('p',{class:'note okmsg',style:'margin:0 0 8px'},flash));flash='';}
+  const tb=h('tbody'),refs=[];
+  S.members.forEach((m,i)=>{
+    const num=(key,min,max,step,label,ph)=>{const e=h('input',{type:'number',min:min,max:max,step:step,value:m[key]==null?'':m[key],placeholder:ph||null,'aria-label':LG(m.n+'の'+label,tr(label)+' — '+m.n)});e.addEventListener('input',()=>{const v=parseFloat(e.value);if(key==='wage'&&e.value===''){m.wage=null;changed();return;}if(isNaN(v))return;m[key]=clamp(v,min,max);changed();});return e;};
+    const name=h('input',{type:'text',value:m.n,maxlength:12,'aria-label':'名前'});name.addEventListener('input',()=>{m.n=name.value||LG('メンバー','Member');changed();});
+    const ct=h('select',{'aria-label':LG(m.n+'の契約','Contract — '+m.n)},h('option',{value:'FT',selected:m.c==='FT'||null},'FT'),h('option',{value:'PT',selected:m.c==='PT'||null},'PT'));ct.addEventListener('change',()=>{m.c=ct.value;changed();});
+    const sme=h('input',{type:'checkbox',checked:m.sme||null,'aria-label':LG(m.n+'をSMEにする','Make '+m.n+' an SME')});sme.addEventListener('change',()=>{m.sme=sme.checked;changed();});
+    const sk=h('div',{class:'sk'},S.queues.map((q,qi)=>{const b=h('button',{type:'button',class:'q'+qi,'aria-pressed':String((m.sk||[]).indexOf(q.id)>=0),'aria-label':LG(m.n+'：'+q.name,m.n+': '+tr(q.name))},q.name);b.addEventListener('click',()=>{const has=m.sk.indexOf(q.id)>=0;if(has&&m.sk.length===1)return;m.sk=has?m.sk.filter(x=>x!==q.id):m.sk.concat(q.id);b.setAttribute('aria-pressed',String(!has));changed();});return b;}));
+    const off=h('input',{type:'text',value:m.off||'',placeholder:LG('例：水, 11/12','e.g. Wed, 11/12'),'aria-label':LG(m.n+'の希望休','Days off — '+m.n)});off.addEventListener('input',()=>{m.off=off.value;changed();});
+    const band=h('span',{class:'pill'}),cand=h('span',{class:'cand'}),wEl=h('td',{class:'num'});
+    tb.append(h('tr',null,h('td',{style:'min-width:100px'},name),h('td',{style:'width:70px'},num('t',0,600,1,'勤続')),h('td',{style:'width:70px'},num('a',30,3600,5,'AHT')),h('td',{style:'width:62px'},num('f',0,100,1,'FCR')),h('td',{style:'width:66px'},ct),h('td',{style:'width:44px;text-align:center'},sme),h('td',null,sk),h('td',{style:'min-width:110px'},off),h('td',{style:'width:80px'},num('wage',0,10000,10,'時給','標準')),h('td',{style:'white-space:nowrap'},band,cand),wEl,
+      h('td',{style:'width:32px'},h('button',{type:'button',class:'del','aria-label':LG(m.n+'を削除','Delete '+m.n),onclick:()=>{S.members.splice(i,1);changed();renderView();}},'×'))));
+    refs.push({m:m,band:band,cand:cand,w:wEl});
+  });
+  p2.append(h('div',{class:'scroll-x'},h('table',{class:'mt'},h('thead',null,h('tr',null,['名前','勤続（か月）','AHT（秒）','FCR（%）','契約','SME','スキル','希望休','時給（任意）','成熟度','生産性',''].map(x=>h('th',null,x)))),tb)));
+  root.append(p2);
+  membersLive=()=>{
+    refs.forEach(r=>{const I=memberInfo(r.m);r.band.textContent=r.m.sme?'SME':tr(BL[I.band]);r.band.className='pill p-'+(r.m.sme?'sme':I.band);r.cand.textContent=I.cand?tr('SME候補'):'';r.w.textContent=r.m.sme?(I.w*S.smeShare/100).toFixed(2)+LG('／',' / ')+I.w.toFixed(2):I.w.toFixed(2);r.w.title=LG('実質AHT '+Math.round(I.e)+'秒','Effective AHT '+Math.round(I.e)+' s');});
+    chips.textContent='';
+    [0,1,2,3].forEach(b=>chips.append(h('div',{class:'bandchip'},h('span',{class:'pill p-'+b},BL[b]),h('b',null,ST.bc[b]),'人')));
+    chips.append(h('div',{class:'bandchip'},h('span',{class:'pill p-sme'},'SME'),h('b',null,ST.sme),'人'));
+    chips.append(h('div',{class:'bandchip'},'平均生産性',h('b',null,ST.p.toFixed(2))));
+    S.queues.forEach((q,qi)=>chips.append(h('div',{class:'bandchip'},h('span',{class:'dot cq-'+qi}),tr(q.name)+LG('スキル',' skill'),h('b',null,ST.skCap[qi].heads),'人')));
+    if(ST.cand)chips.append(h('div',{class:'bandchip'},'SME候補',h('b',null,ST.cand),'人'));
+  };
+  membersLive();
+}
+
+/* ================= CSV import ================= */
+function decodeBuffer(buf){
+  try{return{text:new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^\uFEFF/,''),enc:'UTF-8'};}
+  catch(_){try{return{text:new TextDecoder('shift_jis').decode(buf),enc:'Shift_JIS'};}catch(e){return{text:new TextDecoder('utf-8').decode(buf),enc:'UTF-8'};}}
+}
+function parseCSV(text){
+  const first=text.split(/\r?\n/).slice(0,8).join('\n');
+  const cnt=c=>(first.match(new RegExp(c==='\t'?'\\t':'\\'+c,'g'))||[]).length;
+  const delim=[',','\t',';'].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true;
+    else if(ch===delim){row.push(cur);cur='';}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cur);cur='';if(row.some(x=>x.trim()!==''))rows.push(row);row=[];}
+    else cur+=ch;
+  }
+  row.push(cur);if(row.some(x=>x.trim()!==''))rows.push(row);
+  return{rows:rows.map(r=>r.map(x=>x.trim())),delim:delim==='\t'?'タブ':delim===';'?'セミコロン':'カンマ'};
+}
+function parseDT(s){
+  s=String(s||'').trim();if(!s)return null;
+  let m=s.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?(?:[ T　]+(.*))?$/),y,mo,d,rest;
+  if(m){y=+m[1];mo=+m[2];d=+m[3];rest=m[4]||'';}
+  else{m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T　]+(.*))?$/);if(!m)return null;mo=+m[1];d=+m[2];y=+m[3];rest=m[4]||'';}
+  if(mo<1||mo>12||d<1||d>31)return null;
+  return{y:y,mo:mo,d:d,t:parseTime(rest)};
+}
+function parseTime(s){s=String(s||'').trim();if(!s)return null;let m=s.match(/(\d{1,2})[:時](\d{2})/);if(m)return{h:+m[1],mi:+m[2]};m=s.match(/^(\d{1,2})$/);if(m)return{h:+m[1],mi:0};m=s.match(/^(\d{1,2})(\d{2})$/);if(m)return{h:+m[1],mi:+m[2]};return null;}
+function parseDur(s,unit){s=String(s||'').trim();if(!s)return NaN;if(/:/.test(s)){const p=s.split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p[0]*60+p[1];}const v=parseFloat(s.replace(/,/g,''));return unit==='min'?v*60:v;}
+const GUESS={dt:/日時|date.?time|timestamp|開始日時|受付日時|着信日時|interval/i,date:/^(日付|date|年月日|day)$/i,time:/時刻|時間帯|^time$|開始時刻|interval.?start/i,count:/件数|着信数|入電|受電数|呼数|offered|calls|contacts|volume|数$/i,aht:/aht|処理時間|対応時間|handle|平均/i,queue:/キュー|queue|チャネル|channel|スキル|skill|窓口|種別|区分/i};
+function guessCols(head){const g={};Object.keys(GUESS).forEach(k=>{const i=head.findIndex(x=>GUESS[k].test(x));if(i>=0)g[k]=i;});if(g.dt!=null&&g.date===g.dt)delete g.date;if(g.time===g.dt)delete g.time;if(g.aht===g.count)delete g.aht;return g;}
+function aggregateData(rows,map,qmap,unit){
+  const per={},bad={n:0},dates=new Set();let minMi=new Set();
+  rows.forEach(r=>{
+    let dt;
+    if(map.dt!=null&&map.dt>=0)dt=parseDT(r[map.dt]);
+    else if(map.date!=null&&map.date>=0){dt=parseDT(r[map.date]);if(dt)dt.t=parseTime(r[map.time])||dt.t;}
+    if(!dt||!dt.t){bad.n++;return;}
+    const qv=map.queue>=0?(r[map.queue]||'（空欄）'):'*',target=qmap[qv];if(!target||target==='skip')return;
+    const cnt=map.count>=0?parseFloat(String(r[map.count]).replace(/,/g,'')):1;if(!(cnt>0))return;
+    const dur=map.aht>=0?parseDur(r[map.aht],unit):NaN;
+    const key=dt.y+'-'+pad2(dt.mo)+'-'+pad2(dt.d);dates.add(key);minMi.add(dt.t.mi);
+    const o=per[target]||(per[target]={sum:{},ahtS:0,ahtN:0,total:0,day:{},dayA:{},dayN:{}});o.day[key]=(o.day[key]||0)+cnt;if(dur>0){o.dayA[key]=(o.dayA[key]||0)+dur*cnt;o.dayN[key]=(o.dayN[key]||0)+cnt;}
+    const slot=dt.t.h*2+(dt.t.mi>=30?1:0);
+    const kk=key+'|'+slot+'|'+dt.t.h;o.sum[kk]=(o.sum[kk]||0)+cnt;o.total+=cnt;
+    if(dur>0){o.ahtS+=dur*cnt;o.ahtN+=cnt;}
+  });
+  const hourly=[...minMi].every(x=>x===0)&&map.count>=0;
+  const ds=[...dates].sort();if(!ds.length)return{error:LG('日時を読み取れる行がありませんでした（読めなかった行：'+bad.n+'）。','No rows with a readable date and time (unreadable rows: '+bad.n+').')};
+  const toUTC=k=>{const p=k.split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2]);};
+  const t0=toUTC(ds[0]),t1=toUTC(ds[ds.length-1]),nDow=[0,0,0,0,0,0,0];
+  for(let t=t0;t<=t1;t+=86400000)nDow[(new Date(t).getUTCDay()+6)%7]++;
+  const out={};
+  Object.keys(per).forEach(target=>{
+    const o=per[target],vol=DOW.map(()=>new Array(48).fill(0));
+    Object.keys(o.sum).forEach(kk=>{const[key,slot,hr]=kk.split('|'),dow=(new Date(toUTC(key)).getUTCDay()+6)%7,c=o.sum[kk];
+      if(hourly){vol[dow][(+hr)*2]+=c/2;vol[dow][(+hr)*2+1]+=c/2;}else vol[dow][+slot]+=c;});
+    for(let d=0;d<7;d++)for(let k=0;k<48;k++)vol[d][k]=nDow[d]?Math.round(vol[d][k]/nDow[d]*100)/100:0;
+    const daily=[];for(let t=t0;t<=t1;t+=86400000){const dd=new Date(t),k=dd.getUTCFullYear()+'-'+pad2(dd.getUTCMonth()+1)+'-'+pad2(dd.getUTCDate());daily.push([k,Math.round(o.day[k]||0),o.dayN[k]?Math.round(o.dayA[k]/o.dayN[k]):null]);}
+    out[target]={vol:vol,aht:o.ahtN?Math.round(o.ahtS/o.ahtN):null,total:o.total,from:ds[0],to:ds[ds.length-1],days:Math.round((t1-t0)/86400000)+1,daily:daily};
+  });
+  return{out:out,bad:bad.n,hourly:hourly};
+}
+const MGUESS={n:/名前|氏名|name|担当/i,t:/勤続|在籍|tenure|経験/i,a:/aht|処理時間/i,f:/fcr|一次解決|解決率/i,c:/契約|雇用|形態|type|contract/i,sme:/sme|役割|ロール|role/i,sk:/スキル|skill|キュー|queue|チャネル/i,off:/希望休|休み|休日|off/i,wage:/時給|wage/i};
+function matchQueue(tok){tok=String(tok).trim();if(!tok)return null;let i=S.queues.findIndex(q=>q.name===tok);if(i<0)i=S.queues.findIndex(q=>tok.indexOf(q.name)>=0||q.name.indexOf(tok)>=0);if(i<0){const t=/チャット|chat/i.test(tok)?'chat':/発信|out|架電/i.test(tok)?'out':/電話|受電|voice|phone|in/i.test(tok)?'voice':null;if(t)i=S.queues.findIndex(q=>q.type===t);}return i>=0?S.queues[i].id:null;}
+function parseMemberRows(rows){
+  if(!rows.length)return[];
+  let head=rows[0],map={},start=1;
+  Object.keys(MGUESS).forEach(k=>{const i=head.findIndex(x=>MGUESS[k].test(x));if(i>=0)map[k]=i;});
+  const tYears=map.t!=null&&/年|year/i.test(head[map.t]);
+  if(map.n==null||map.a==null){map={n:0,t:1,a:2,f:3,c:4,sme:5,sk:6,off:7,wage:8};start=isNaN(parseFloat(rows[0][2]))?1:0;}
+  const out=[];
+  rows.slice(start).forEach(r=>{
+    const g=k=>map[k]!=null?(r[map[k]]||'').trim():'';
+    let t=parseFloat(g('t'));const a=parseFloat(g('a'));let f=parseFloat(g('f'));
+    if(isNaN(a)||isNaN(f))return;if(isNaN(t))t=12;
+    if(tYears||/年/.test(g('t')))t*=12;if(f<=1)f*=100;
+    let sk=g('sk').split(/[|｜\/／・、,\s]+/).map(matchQueue).filter(Boolean);sk=[...new Set(sk)];if(!sk.length)sk=[S.queues[0].id];
+    const w=parseFloat(g('wage'));
+    out.push({n:(g('n')||LG('メンバー','Member')).slice(0,12),t:clamp(Math.round(t),0,600),a:clamp(Math.round(a),30,3600),f:clamp(Math.round(f),0,100),c:/^(pt|パート|短時間|アルバイト)/i.test(g('c'))?'PT':'FT',sme:/^(sme|1|○|◯|はい|yes|y|true)$/i.test(g('sme')),sk:sk,off:g('off'),wage:w>0?w:null});
+  });
+  return out;
+}
+const TPL_DATA=()=>LG('日時,キュー,件数,AHT（秒）\n2026/10/01 9:00,電話,92,341\n2026/10/01 9:30,電話,108,329\n2026/10/01 9:00,チャット,21,560\n2026/10/01 10:00,発信,30,150','DateTime,Queue,Volume,AHT (sec)\n2026/10/01 9:00,Phone,92,341\n2026/10/01 9:30,Phone,108,329\n2026/10/01 9:00,Chat,21,560\n2026/10/01 10:00,Outbound,30,150');
+const TPL_MEM=()=>LG('名前,勤続（か月）,AHT（秒）,FCR（%）,契約,SME,スキル,希望休,時給\n佐藤,14,335,82,FT,,電話|チャット,水,\n鈴木,40,300,88,FT,SME,電話|チャット,,1900\n高橋,2,480,66,PT,,電話,11/12,1300','Name,Tenure (months),AHT (sec),FCR (%),Contract,SME,Skills,Days off,Hourly wage\nSato,14,335,82,FT,,Phone|Chat,Wed,\nSuzuki,40,300,88,FT,SME,Phone|Chat,,1900\nTakahashi,2,480,66,PT,,Phone,11/12,1300');
+let imp=null;
+function readFile(file,cb){const fr=new FileReader();fr.onload=()=>cb(decodeBuffer(fr.result));fr.onerror=()=>cb(null);fr.readAsArrayBuffer(file);}
+function dropZone(label,onText,accept){
+  const inp=h('input',{type:'file',accept:accept||'.csv,.tsv,.txt,text/csv'});
+  const z=h('div',{class:'drop'},label,h('br'),h('label',{class:'btn small primary'},'ファイルを選ぶ',inp));
+  const go=f=>{if(!f)return;readFile(f,res=>{if(!res){onText(null);return;}onText(res.text,res.enc,f.name);});};
+  inp.addEventListener('change',()=>{go(inp.files[0]);inp.value='';});
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('on');});z.addEventListener('dragleave',()=>z.classList.remove('on'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('on');go(e.dataTransfer.files[0]);});
+  return z;
+}
+let restoreMsg='';
+function viewData(root){
+  root.append(h('p',{class:'note',style:'margin:0 0 12px'},'ファイルはブラウザの中だけで読み込み、集計結果（曜日×30分の平均）とメンバー情報だけをこの端末に保存します。どこにも送信しません。'));
+  /* ---- backup ---- */
+  const pb=panel(LG('バックアップ（JSON）','Backup (JSON)'),LG('このセンター、またはすべてのセンターをJSONファイルでダウンロード・アップロードできます。別のブラウザや、切り出したHTML版でもそのまま復元できます。','Download or upload this center or all centers as a JSON file. Restore it in another browser or in the standalone HTML version.'));pb.append(bkUI());
+  root.append(pb);
+  /* ---- demand data ---- */
+  const p1=panel('実績データ（入電・チャット・発信）','ACDやCRMから書き出したCSVをそのまま入れられます。30分・15分・1時間ごとの集計でも、1件1行の明細でも読み込めます。Shift_JIS（Excelの標準）にも対応しています。');
+  const body=h('div');
+  p1.append(dropZone('CSVをここにドラッグするか、',(text,enc,name)=>{if(text==null){body.textContent=tr('ファイルを読めませんでした。');return;}const pr=parseCSV(text);imp={rows:pr.rows,delim:pr.delim,enc:enc,name:name,head:pr.rows[0]||[]};imp.map=guessCols(imp.head);renderImp();}));
+  const ta=h('textarea',{rows:4,placeholder:'または、CSVの中身をここに貼り付けて「読み込む」','aria-label':'CSVを貼り付け',style:'margin-top:10px'});
+  p1.append(ta,h('div',{class:'row',style:'margin-top:6px'},h('button',{type:'button',class:'btn small',onclick:()=>{if(!ta.value.trim())return;const pr=parseCSV(ta.value);imp={rows:pr.rows,delim:pr.delim,enc:LG('貼り付け','pasted'),name:LG('貼り付けたデータ','Pasted data'),head:pr.rows[0]||[]};imp.map=guessCols(imp.head);renderImp();}},'読み込む')));
+  p1.append(body);
+  function renderImp(){
+    body.textContent='';if(!imp||!imp.rows.length){body.append(h('p',{class:'errmsg'},'行が見つかりませんでした。'));return;}
+    const head=imp.head,n=imp.rows.length-1;
+    body.append(h('p',{class:'note'},LG(imp.name+'：'+n.toLocaleString('ja-JP')+'行・'+head.length+'列（文字コード '+imp.enc+'・区切り '+imp.delim+'）',imp.name+': '+n.toLocaleString('en-US')+' rows · '+head.length+' columns (encoding '+imp.enc+' · delimiter '+tr(imp.delim)+')')));
+    body.append(h('div',{class:'scroll-x',style:'margin-top:6px'},h('table',{class:'prev'},h('thead',null,h('tr',null,head.map(x=>h('th',null,x)))),h('tbody',null,imp.rows.slice(1,6).map(r=>h('tr',null,head.map((x,i)=>h('td',null,r[i]||''))))))));
+    const opts=[{v:-1,label:'（使わない）'}].concat(head.map((x,i)=>({v:i,label:x||(LG('列','Column ')+(i+1))})));
+    const mf=(key,label)=>selField(label,opts,()=>imp.map[key]!=null?imp.map[key]:-1,v=>{imp.map[key]=v;renderImp();}).el;
+    body.append(h('div',{class:'map'},mf('dt','日時（日付と時刻が1列）'),mf('date','日付（別の列のとき）'),mf('time','時刻・時間帯（別の列のとき）'),mf('count','件数（空欄＝1行1件の明細）'),mf('aht','処理時間・AHT'),mf('queue','キュー・チャネル'),
+      selField('処理時間の単位',[{v:'sec',label:'秒（または 0:05:30 形式）'},{v:'min',label:'分'}],()=>imp.unit||'sec',v=>{imp.unit=v;}).el));
+    const qOpts=[{v:'skip',label:'取り込まない'}].concat(S.queues.map(q=>({v:q.id,label:tr(q.name)+LG('（'+QT[q.type]+'）',' ('+tr(QT[q.type])+')')}))).concat([{v:'new:voice',label:'新しいキュー（電話）'},{v:'new:chat',label:'新しいキュー（チャット）'},{v:'new:out',label:'新しいキュー（発信）'}]);
+    imp.qmap=imp.qmap||{};
+    const qbox=h('div');
+    if(imp.map.queue!=null&&imp.map.queue>=0){
+      const counts={};imp.rows.slice(1).forEach(r=>{const v=r[imp.map.queue]||'（空欄）';counts[v]=(counts[v]||0)+1;});
+      const vals=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,12);
+      vals.forEach(v=>{if(imp.qmap[v]==null)imp.qmap[v]=matchQueue(v)||'new:voice';});
+      qbox.append(h('div',{class:'sub-l'},'キュー・チャネルの対応'),h('div',{class:'map'},vals.map(v=>selField(LG(v+'（'+counts[v].toLocaleString('ja-JP')+'行）',tr(v)+' ('+counts[v].toLocaleString('en-US')+' rows)'),qOpts,()=>imp.qmap[v],x=>{imp.qmap[v]=x;}).el)));
+    }else{
+      if(imp.qmap['*']==null)imp.qmap['*']=S.queues[0].id;
+      qbox.append(h('div',{class:'map'},selField('取り込み先のキュー',qOpts,()=>imp.qmap['*'],x=>{imp.qmap['*']=x;}).el));
+    }
+    body.append(qbox);
+    let ahtOver=true,fitHours=true;
+    body.append(h('div',{class:'row',style:'margin-top:12px;gap:16px'},
+      (()=>{const c=h('input',{type:'checkbox',checked:true});c.addEventListener('change',()=>{ahtOver=c.checked;});return h('label',{class:'check'},c,'AHTも実績の値で上書きする');})(),
+      (()=>{const c=h('input',{type:'checkbox',checked:true});c.addEventListener('change',()=>{fitHours=c.checked;});return h('label',{class:'check'},c,'営業時間を実績に合わせる');})()));
+    const res=h('div');
+    body.append(h('div',{class:'row',style:'margin-top:12px'},h('button',{type:'button',class:'btn primary',onclick:()=>{
+      const map=Object.assign({dt:-1,date:-1,time:-1,count:-1,aht:-1,queue:-1},imp.map);
+      if(map.dt<0&&map.date<0){res.textContent='';res.append(h('p',{class:'errmsg'},'「日時」か「日付」の列を選んでください。'));return;}
+      const qmap={};Object.keys(imp.qmap).forEach(k=>{qmap[k]=imp.qmap[k];});
+      const newIds={};Object.keys(qmap).forEach(k=>{const v=qmap[k];if(/^new:/.test(v)){const type=v.slice(4),key=k+'|'+type;if(!newIds[key]){let id='q'+(S.queues.length+1);while(qIndex(id)>=0)id+='x';if(S.queues.length>=5){qmap[k]='skip';return;}S.queues.push({id:id,name:(k==='*'?tr(QT[type]):k).slice(0,10),type:type,src:'model',daily:0,dow:[1,1,1,1,1,0,0],hw:HW({},1),aht:type==='chat'?540:type==='out'?150:330,sl:type==='out'?0:80,sec:type==='chat'?60:20,occ:type==='out'?90:85,min:type==='out'?0:1,conc:2,from:S.open,to:S.close,price:500,scale:1,data:null});newIds[key]=id;}qmap[k]=newIds[key];}});
+      const agg=aggregateData(imp.rows.slice(1),map,qmap,imp.unit||'sec');
+      res.textContent='';
+      if(agg.error){res.append(h('p',{class:'errmsg'},agg.error));return;}
+      let lo=24,hi=0;const lines=[];
+      Object.keys(agg.out).forEach(id=>{const qi=qIndex(id);if(qi<0)return;const q=S.queues[qi],o=agg.out[id];q.src='data';q.scale=1;q.data={vol:o.vol,from:o.from,to:o.to,days:o.days,total:o.total,daily:o.daily};
+        if(ahtOver&&o.aht)q.aht=o.aht;
+        let qlo=48,qhi=-1;o.vol.forEach(row=>row.forEach((v,k)=>{if(v>0){qlo=Math.min(qlo,k);qhi=Math.max(qhi,k);}}));
+        if(qhi>=0){q.from=Math.floor(qlo/2);q.to=Math.min(24,Math.floor(qhi/2)+1);lo=Math.min(lo,q.from);hi=Math.max(hi,q.to);}
+        const perDay=o.total/o.days;lines.push(LG(q.name+'：'+Math.round(o.total).toLocaleString('ja-JP')+'件（1日平均'+Math.round(perDay).toLocaleString('ja-JP')+'件'+(o.aht?'・AHT '+o.aht+'秒':'')+'）',tr(q.name)+': '+Math.round(o.total).toLocaleString('en-US')+' contacts ('+Math.round(perDay).toLocaleString('en-US')+' per day'+(o.aht?' · AHT '+o.aht+' s':'')+')'));});
+      if(fitHours&&hi>lo){S.open=lo;S.close=Math.max(lo+4,hi);}
+      save();renderSettings();recalc();
+      res.append(h('p',{class:'okmsg'},LG('取り込みました。期間 '+Object.values(agg.out)[0].from+'〜'+Object.values(agg.out)[0].to+(agg.hourly?'（1時間ごとのデータを30分に均等割り）':'')+(agg.bad?'。日時を読めなかった行：'+agg.bad:''),'Imported. Period '+Object.values(agg.out)[0].from+' – '+Object.values(agg.out)[0].to+(agg.hourly?' (hourly data split evenly into 30-minute slots)':'')+(agg.bad?'. Rows with unreadable dates: '+agg.bad:''))),h('p',{class:'note'},lines.join('　')),
+        h('p',{class:'note'},'「必要人数」と「シフト表」に反映済みです。キューの種類やサービスレベル目標は、左の「需要（キュー別）」で確認してください。'));
+    }},'取り込んで需要に反映する')),res);
+  }
+  if(imp)renderImp();
+  const tplBox=h('div');
+  const dlT=h('button',{type:'button',class:'btn small'},'テンプレートを保存');
+  offerDownload(dlT,'wfm-template-volume.csv',()=>'\uFEFF'+TPL_DATA().replace(/\n/g,'\r\n'),()=>{});
+  p1.append(h('div',{class:'sub-l'},'形式の例（列の名前や順番は自由。読み込み後に対応を選べます）'),h('pre',{class:'tpl'},TPL_DATA()),h('div',{class:'row',style:'margin-top:6px'},dlT));
+  root.append(p1);
+  /* ---- members ---- */
+  const p2=panel('メンバー（名簿）','名前・勤続・AHT・FCR・契約・SME・スキル・希望休・時給の列を読み込みます。見出しの名前から列を自動で判定します（見出しがなければ下の順番）。');
+  const mres=h('div');let mRows=null;
+  const show=(rows,label)=>{mRows=parseMemberRows(rows);mres.textContent='';if(!mRows.length){mres.append(h('p',{class:'errmsg'},'読み取れる行がありませんでした。AHTとFCRの列に数字が入っているか確認してください。'));return;}
+    mres.append(h('p',{class:'note'},LANG==='en'?label+': read '+mRows.length+' people (e.g. '+mRows.slice(0,3).map(m=>m.n+' / tenure '+m.t+' mo / AHT '+m.a+' / FCR '+m.f+'% / '+m.c+(m.sme?' / SME':'')+' / '+m.sk.map(id=>tr(S.queues[qIndex(id)].name)).join(', ')).join('; ')+')':label+'：'+mRows.length+'人を読み取りました（例：'+mRows.slice(0,3).map(m=>m.n+'／勤続'+m.t+'か月／AHT'+m.a+'／FCR'+m.f+'%／'+m.c+(m.sme?'／SME':'')+'／'+m.sk.map(id=>S.queues[qIndex(id)].name).join('・')).join('、')+'）'),
+      h('div',{class:'row',style:'margin-top:8px'},h('button',{type:'button',class:'btn small primary',onclick:()=>{S.members=mRows;flash=LG(mRows.length+'人を読み込みました（置き換え）。','Loaded '+mRows.length+' people (replaced).');save();recalc();location.hash='members';}},'置き換えて取り込む'),h('button',{type:'button',class:'btn small',onclick:()=>{S.members=S.members.concat(mRows);flash=LG(mRows.length+'人を追加しました。','Added '+mRows.length+' people.');save();recalc();location.hash='members';}},'追加で取り込む')));};
+  p2.append(dropZone('名簿のCSVをここにドラッグするか、',(text,enc,name)=>{if(text==null){mres.textContent=tr('ファイルを読めませんでした。');return;}show(parseCSV(text).rows,name);}));
+  const ta2=h('textarea',{rows:4,placeholder:'または、Excelから名簿をコピーして貼り付け','aria-label':'名簿を貼り付け',style:'margin-top:10px'});
+  p2.append(ta2,h('div',{class:'row',style:'margin-top:6px'},h('button',{type:'button',class:'btn small',onclick:()=>{if(ta2.value.trim())show(parseCSV(ta2.value).rows,LG('貼り付けた名簿','Pasted roster'));}},'読み込む')),mres);
+  const dlM=h('button',{type:'button',class:'btn small'},'テンプレートを保存');
+  offerDownload(dlM,'wfm-template-members.csv',()=>'\uFEFF'+TPL_MEM().replace(/\n/g,'\r\n'),()=>{});
+  p2.append(h('div',{class:'sub-l'},'形式の例'),h('pre',{class:'tpl'},TPL_MEM()),h('p',{class:'help'},'勤続は「か月」（見出しに「年」があれば年として計算）。スキルはキュー名を「|」でつなぎます。希望休は曜日（毎週）か日付。時給を空欄にすると成熟度ごとの時給を使います。'),h('div',{class:'row',style:'margin-top:6px'},dlM));
+  root.append(p2);
+}
+
+function viewProfit(root){
+  const F=FS,rev=Math.max(1,F.revenue);
+  const p1=panel(LG('月間の収支（シフト表ベース）','Monthly P&L (based on the schedule)'),LANG==='en'?'Revenue = '+(S.revType==='hour'?'agent (incl. SME) working hours × '+yen(S.revHour):'contacts per queue × price')+'. One month = 52 weeks ÷ 12.':(S.revType==='hour'?'エージェント（SME含む）の稼働時間 × '+yen(S.revHour):'キューごとの件数 × 単価')+' で売上を計算。1か月＝52週÷12。');
+  const line=(label,v,isCost,cls)=>h('tr',{class:cls||null},h('td',null,label),h('td',{class:v<0?'neg':null},man(v)),h('td',null,h('span',{class:'mini'+(isCost?' cost':''),style:'width:'+Math.round(clamp(Math.abs(v)/rev,0,1)*140)+'px'})));
+  p1.append(h('div',{class:'scroll-x'},h('table',{class:'data'},h('tbody',null,
+    line('売上',F.revenue,false),
+    line('エージェント人件費',-F.agentCost,true),line('SME人件費（手当込み）',-F.smeCost,true),line('リーダー人件費',-F.ldCost,true),line('SV人件費',-F.svCost,true),
+    line(LG('残業・深夜の割増（'+fmtH(F.premH)+'h・深夜'+fmtH(F.nightH)+'h）','Overtime & night premiums ('+fmtH(F.premH)+'h · night '+fmtH(F.nightH)+'h)'),-F.premCost,true),
+    line('有給休暇の人件費',-F.plCost,true),
+    line(LG('法定福利費（'+S.benefit+'%）','Statutory benefits ('+S.benefit+'%)'),-F.benefit,true),line(LG('間接スタッフ（'+F.indHeads+'人）','Indirect staff ('+F.indHeads+')'),-F.ind,true),line('固定費',-F.fixed,true),
+    h('tr',{class:'sum'},h('td',null,'営業利益'),h('td',{class:F.profit<0?'neg':'pos'},man(F.profit)),h('td',null,LG('利益率 ','Margin ')+pct(F.margin)))))));
+  root.append(p1);
+  const p2=panel('単位あたりの数字','値決めや改善のときに見る指標。');
+  p2.append(h('div',{class:'two'},
+    h('div',{class:'stat',style:'margin:0'},h('div',null,'1件あたりのコスト',h('b',null,yen(F.vol?F.cost/F.vol:0))),h('div',null,'1件あたりの売上',h('b',null,yen(F.vol?F.revenue/F.vol:0))),h('div',null,'1件あたりの利益',h('b',{class:F.profit<0?'bad':null},yen(F.vol?F.profit/F.vol:0)))),
+    h('div',{class:'stat',style:'margin:0'},h('div',null,'稼働1時間あたりのコスト',h('b',null,yen(F.workH?F.cost/F.workH:0))),h('div',null,'月間の稼働時間',h('b',null,Math.round(F.workH).toLocaleString('ja-JP')+'h')),h('div',null,'月間の件数（全キュー）',h('b',null,Math.round(F.vol).toLocaleString('ja-JP')+'件')))));
+  root.append(p2);
+  const p3=panel('成熟度別の人件費','シフト表で割り当てた時間ベース（月間）。一人前換算の稼働は、稼働時間×生産性。');
+  const tb=h('tbody');
+  const rowOf=(label,cls,x)=>{if(!x.hrs)return;tb.append(h('tr',null,h('td',null,h('span',{class:'dot '+cls}),label),h('td',null,Math.round(x.hrs).toLocaleString('ja-JP')+'h'),h('td',null,man(x.cost)),h('td',null,Math.round(x.std).toLocaleString('ja-JP')+'h'),h('td',null,yen(x.std?x.cost/x.std:0))));};
+  [0,1,2,3].forEach(b=>rowOf(BL[b],'c-'+b,F.band[b]));rowOf('SME','c-sme',F.sme);
+  p3.append(h('div',{class:'scroll-x'},h('table',{class:'data'},h('thead',null,h('tr',null,h('th',null,'成熟度'),h('th',null,'稼働時間'),h('th',null,'人件費'),h('th',null,'一人前換算の稼働'),h('th',null,'一人前換算の時給'))),tb)));
+  p3.append(h('p',{class:'note'},LANG==='en'?'Paid leave cost spreads '+S.plFT+' days a year (FT) and '+S.plPT+' days a year (PT) over the months, using each person’s wage and scheduled hours (leaders and SVs are counted as FT). Premiums: overtime '+S.otRate+'%, night '+S.nightRate+'%. Holiday work (35%) is not included because it normally does not occur with six or fewer workdays a week.':'有給休暇の人件費は、FT年'+S.plFT+'日・PT年'+S.plPT+'日の取得を、その人の時給と所定時間で月割りしています（リーダー・SVはFTとして計算）。割増は時間外'+S.otRate+'%・深夜'+S.nightRate+'%。休日労働（35%）は、週6日以内の勤務なら通常発生しないため入れていません。'));
+  root.append(p3);
+}
+
+
+/* ================= centers & plans ================= */
+let cmpCache=null,wsDel=null,wsMsg='';
+function wsSwitch(id){if(id===WS.cur)return;save();WS.cur=id;S=hydrate(clone(curWS().s||{}),3);curWS().s=S;wsPersist();editQ=0;hmQ=-1;curDay=0;cmpCache=null;renderSettings();recalc();renderHead();}
+function metricsOf(st){
+  const keep={S:S,R:R,M:M,ST:ST,P:P,SC:SC,FS:FS,SENS:SENS};
+  let m=null;
+  try{S=hydrate(clone(st||{}),3);R=computeReq();M=allMembers();ST=rosterStats(M);P=plan(R,ST);SC=buildSchedule(R,M);FS=financeSched(R,SC,ST,M);
+    m={need:Math.ceil(P.agentHeads-1e-9),heads:ST.heads,sl:SC.inSL,rev:FS.revenue,cost:FS.revenue-FS.profit,profit:FS.profit,margin:FS.margin,ot:FS.otH,cpc:FS.vol?(FS.revenue-FS.profit)/FS.vol:0,members:S.members.length};}
+  catch(e){m=null;}
+  S=keep.S;R=keep.R;M=keep.M;ST=keep.ST;P=keep.P;SC=keep.SC;FS=keep.FS;SENS=keep.SENS;
+  return m;
+}
+function sampleRows(){
+  const rows=[],rnd=mulberry(7731),end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()-((end.getDay()+6)%7)-1);
+  const QD=[['電話',1150,330,[1.25,1.05,1,0.95,1.1,0.7,0],{9:0.9,10:1.35,11:1.3,12:0.85,13:1.05,14:1.15,15:1.1,16:1.0,17:0.95,18:0.75,19:0.6}],['チャット',360,540,[1.1,1.05,1,1,1.05,0.9,0],{9:0.6,10:0.9,11:1.0,12:1.25,13:1.1,14:1.0,15:1.0,16:1.0,17:1.1,18:1.2,19:1.1}],['発信',240,150,[1,1,1,1,1,0,0],{10:1,11:1,12:0.5,13:1,14:1,15:1,16:1,17:0.8}]];
+  const days=63;
+  for(let i=days-1;i>=0;i--){const d=new Date(end);d.setDate(end.getDate()-i);const dow=(d.getDay()+6)%7,g=1+0.09*(days-1-i)/days,spike=(i===19?1.38:i===40?1.25:1);
+    QD.forEach(([nm,daily,aht,dowf,hw])=>{const f=dowf[dow];if(!f)return;const hrs=Object.keys(hw).map(Number),tot=hrs.reduce((a,x)=>a+hw[x],0);
+      hrs.forEach(hr=>{[0,30].forEach(mi=>{const v=Math.round(daily*f*g*spike*hw[hr]/tot/2*(0.86+0.28*rnd()));if(v<=0)return;rows.push([d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' '+hr+':'+pad2(mi),nm,String(v),String(Math.round(aht*(0.93+0.14*rnd())))]);});});});}
+  return rows;
+}
+function demoState(){
+  const st=clone(DEFAULTS);st.members=sampleMembers();
+  const keep=S;S=st;
+  const agg=aggregateData(sampleRows(),{dt:0,date:-1,time:-1,count:2,aht:3,queue:1},{'電話':'q1','チャット':'q2','発信':'q3'},'sec');
+  Object.keys(agg.out||{}).forEach(id=>{const q=S.queues.find(x=>x.id===id),o=agg.out[id];if(!q)return;q.src='data';q.scale=1;q.data={vol:o.vol,from:o.from,to:o.to,days:o.days,total:o.total,daily:o.daily};if(o.aht)q.aht=o.aht;});
+  S=keep;return st;
+}
+function viewCenters(root){
+  const w=curWS();
+  const p1=panel(LG('センター・プラン','Centers and plans'),LG('センター（拠点）や計画案ごとに、設定・メンバー・実績データを分けて保存できます。上のボタンからいつでも切り替えられます。','Keep settings, members and historical data separately for each center (site) or plan. Switch anytime from the button at the top.'));
+  if(wsMsg){p1.append(h('p',{class:'okmsg',style:'margin:0 0 10px'},wsMsg));wsMsg='';}
+  if(wsErr)p1.append(h('p',{class:'errmsg',style:'margin:0 0 10px'},LG('ブラウザの保存容量が足りず、保存できませんでした。ロゴを外すか、使わないプランを削除してください。','The browser ran out of storage, so changes could not be saved. Remove a logo or delete unused plans.')));
+  const grid=h('div',{class:'wsgrid'});
+  WS.list.forEach(x=>{const cur=x.id===WS.cur,dt=new Date(x.updated||Date.now());
+    const acts=h('div',{class:'acts'});
+    if(!cur)acts.append(h('button',{type:'button',class:'btn small primary',onclick:()=>{wsSwitch(x.id);location.hash='need';}},LG('開く','Open')));
+    else acts.append(h('span',{class:'okmsg',style:'font-size:12.5px'},LG('使用中','In use')));
+    acts.append(h('button',{type:'button',class:'btn small',onclick:()=>{save();const c=wsNew(x.name+LG('（コピー）',' (copy)'),clone(x.s));c.client=x.client;c.author=x.author;c.logo=x.logo;WS.list.push(c);wsPersist();cmpCache=null;wsMsg=LG('複製しました。','Duplicated.');renderView();}},LG('複製','Duplicate')));
+    if(WS.list.length>1){
+      if(wsDel===x.id)acts.append(h('button',{type:'button',class:'btn small',style:'border-color:var(--short);color:var(--short)',onclick:()=>{WS.list=WS.list.filter(y=>y.id!==x.id);if(cur){WS.cur=WS.list[0].id;S=hydrate(clone(curWS().s||{}),3);curWS().s=S;renderSettings();recalc();}wsPersist();wsDel=null;cmpCache=null;wsMsg=LG('削除しました。','Deleted.');renderHead();renderView();}},LG('本当に削除する','Really delete')),h('button',{type:'button',class:'btn small',onclick:()=>{wsDel=null;renderView();}},LG('やめる','Cancel')));
+      else acts.append(h('button',{type:'button',class:'btn small ghost',onclick:()=>{wsDel=x.id;renderView();}},LG('削除','Delete')));
+    }
+    grid.append(h('div',{class:'wscard'+(cur?' cur':'')},h('div',{class:'t'},wsAvatar(x,true),h('div',{style:'min-width:0'},h('b',null,x.name),h('small',null,(x.client?x.client+' · ':'')+LG('更新 ','Updated ')+dt.toLocaleDateString(LG('ja-JP','en-US'))+' · '+LG('メンバー '+((x.s&&x.s.members||[]).length)+'人',((x.s&&x.s.members||[]).length)+' members')))),acts));});
+  p1.append(grid);
+  p1.append(h('div',{class:'row',style:'margin-top:14px'},
+    h('button',{type:'button',class:'btn small',onclick:()=>{save();const c=wsNew(LG('新しいセンター','New center'),clone(DEFAULTS));c.s.members=sampleMembers();WS.list.push(c);wsPersist();wsSwitch(c.id);wsMsg=LG('サンプルの設定で新しいセンターを作りました。','Created a new center with sample settings.');renderView();}},LG('＋ 新しいセンター','+ New center')),
+    h('button',{type:'button',class:'btn small',onclick:()=>{save();const c=wsNew(LG('デモセンター（サンプル実績つき）','Demo center (with sample data)'),demoState());WS.list.push(c);wsPersist();wsSwitch(c.id);location.hash='analysis';}},LG('＋ デモ（サンプル実績つき）','+ Demo (with sample data)'))));
+  root.append(p1);
+  /* profile */
+  const p2=panel(LG('このセンターの情報','About this center'),LG('レポートの表紙と画面上部に表示されます。','Shown at the top of the screen and on the report cover.'));
+  const fld=(label,key,ph)=>{const i=h('input',{type:'text',value:w[key]||'',placeholder:ph||null,maxlength:60,'aria-label':label});i.addEventListener('input',()=>{w[key]=key==='name'?(i.value||LG('名称未設定','Untitled')):i.value;wsPersist();renderHead();});return h('label',{class:'nf'},h('span',null,label),i);};
+  p2.append(h('div',{class:'grid2'},fld(LG('センター名・プラン名','Center or plan name'),'name'),fld(LG('会社名・クライアント名','Company or client'),'client',LG('例：○○株式会社','e.g. Example Inc.')),fld(LG('作成者','Prepared by'),'author')));
+  const lp=h('div',{class:'logo-prev'});
+  const drawLogo=()=>{lp.textContent='';if(w.logo)lp.append(h('img',{src:w.logo,alt:LG('ロゴ','Logo')}),h('button',{type:'button',class:'btn small ghost',onclick:()=>{w.logo=null;wsPersist();renderHead();drawLogo();}},LG('ロゴを外す','Remove logo')));else lp.append(h('span',{class:'note',style:'margin:0'},LG('ロゴは未設定です（PNG・JPG・SVG）','No logo yet (PNG, JPG or SVG)')));};
+  drawLogo();
+  const fi=h('input',{type:'file',accept:'image/png,image/jpeg,image/svg+xml,image/webp',style:'position:absolute;width:1px;height:1px;opacity:0'});
+  fi.addEventListener('change',()=>{const f=fi.files[0];fi.value='';if(!f)return;const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,360/img.width,120/img.height),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));c.getContext('2d').drawImage(img,0,0,c.width,c.height);w.logo=c.toDataURL('image/png');if(!wsPersist()){w.logo=null;wsPersist();}renderHead();drawLogo();if(wsErr)renderView();};img.onerror=()=>{};img.src=fr.result;};fr.readAsDataURL(f);});
+  p2.append(h('div',{class:'sub-l'},LG('ロゴ','Logo')),lp,h('label',{class:'btn small',style:'display:inline-block;margin-top:6px'},LG('ロゴを選ぶ','Choose logo'),fi));
+  root.append(p2);
+  /* compare */
+  const p3=panel(LG('プランを比較','Compare plans'),LG('各センター・プランの設定でシフトを組んだ結果を並べます（月間は52週÷12で換算）。','Results of scheduling each center or plan with its own settings (monthly = 52 weeks ÷ 12).'));
+  if(WS.list.length<2)p3.append(h('p',{class:'note',style:'margin:0'},LG('プランが2つ以上になると比較できます。「複製」で計画案を作り、設定を変えて比べてみてください。','You can compare once there are two or more plans. Duplicate a plan, change its settings, and compare.')));
+  else{
+    const stamp=WS.list.map(x=>x.id+x.updated).join('|');
+    if(!cmpCache||cmpCache.stamp!==stamp){save();cmpCache={stamp:stamp,rows:WS.list.map(x=>({w:x,m:metricsOf(x.s)}))};}
+    const C=cmpCache.rows,fm=[[LG('必要なエージェント','Agents needed'),m=>m.need,null,v=>v],[LG('在籍','Headcount'),m=>m.heads,null,v=>v],[LG('予測サービスレベル（受電）','Forecast service level (inbound)'),m=>m.sl,'max',pct],[LG('月間の売上','Monthly revenue'),m=>m.rev,'max',man],[LG('月間のコスト','Monthly cost'),m=>m.cost,'min',man],[LG('月間の営業利益','Monthly operating profit'),m=>m.profit,'max',man],[LG('利益率','Margin'),m=>m.margin,'max',pct],[LG('残業（月）','Overtime (month)'),m=>m.ot,'min',v=>fmtH(v)+'h'],[LG('1件あたりのコスト','Cost per contact'),m=>m.cpc,'min',yen]];
+    const tb=h('tbody');
+    fm.forEach(([lab,get,best,f])=>{const vals=C.map(r=>r.m?get(r.m):null),ok=vals.filter(v=>v!=null);const bv=best==='max'?Math.max(...ok):best==='min'?Math.min(...ok):null;
+      tb.append(h('tr',null,h('td',null,lab),vals.map(v=>h('td',{class:best&&v===bv&&ok.length>1?'best':null},v==null?'—':f(v)))));});
+    p3.append(h('div',{class:'scroll-x'},h('table',{class:'data cmp'},h('thead',null,h('tr',null,h('th',null,''),C.map(r=>h('th',null,r.w.name)))),tb)),h('p',{class:'note'},LG('緑は、その項目でいちばん良いプランです。','Green marks the best plan for each row.')));
+  }
+  root.append(p3);
+  /* backup */
+  const p4=panel(LG('バックアップ（JSON）','Backup (JSON)'),LG('このセンター、またはすべてのセンターをJSONファイルでダウンロード・アップロードできます。','Download or upload this center or all centers as a JSON file.'));p4.append(bkUI());
+  root.append(p4);
+}
+
+/* ================= demand analysis ================= */
+let anQ=-1;
+const ymdDow=k=>{const p=k.split('-').map(Number);return(new Date(Date.UTC(p[0],p[1]-1,p[2])).getUTCDay()+6)%7;};
+function seriesOf(qi){
+  const qs=(qi<0?S.queues:[S.queues[qi]]).filter(q=>q&&q.data&&Array.isArray(q.data.daily)&&q.data.daily.length);
+  if(!qs.length)return null;
+  const m=new Map();
+  qs.forEach(q=>q.data.daily.forEach(([d,v,a])=>{const o=m.get(d)||{v:0,as:0,an:0};o.v+=v;if(a){o.as+=a*v;o.an+=v;}m.set(d,o);}));
+  const ks=[...m.keys()].sort(),p0=ks[0].split('-').map(Number),p1=ks[ks.length-1].split('-').map(Number);
+  const dates=[],v=[],a=[];
+  for(let t=Date.UTC(p0[0],p0[1]-1,p0[2]);t<=Date.UTC(p1[0],p1[1]-1,p1[2]);t+=86400000){const dd=new Date(t),k=dd.getUTCFullYear()+'-'+pad2(dd.getUTCMonth()+1)+'-'+pad2(dd.getUTCDate()),o=m.get(k);dates.push(k);v.push(o?o.v:0);a.push(o&&o.an?o.as/o.an:null);}
+  return{dates:dates,v:v,a:a,qs:qs};
+}
+function wkAvg(sr,end,weeks){const sum=[0,0,0,0,0,0,0],cnt=[0,0,0,0,0,0,0];for(let i=Math.max(0,end-weeks*7);i<end;i++){const w=ymdDow(sr.dates[i]);sum[w]+=sr.v[i];cnt[w]++;}return sum.map((x,i)=>cnt[i]?x/cnt[i]:0);}
+function viewAnalysis(root){
+  const has=S.queues.map((q,i)=>i).filter(i=>S.queues[i].data&&Array.isArray(S.queues[i].data.daily));
+  if(anQ>=0&&has.indexOf(anQ)<0)anQ=-1;
+  const sr=seriesOf(anQ);
+  if(!sr){
+    const pe=panel(LG('需要の分析','Demand analysis'),null);
+    pe.append(h('div',{class:'empty'},h('h3',null,LG('実績データを取り込むと、需要の推移と予測が見られます','Import historical data to see demand trends and a forecast')),h('p',null,LG('日別の件数の推移、7日移動平均、曜日と時間帯のくせ、直近4週をもとにした4週間先までの予測と、その予測のずれ（MAPE）を出します。','See daily volume with a 7-day moving average, weekday and intraday patterns, a 4-week forecast based on the last 4 weeks, and its forecast error (MAPE).')),
+      h('div',{class:'row',style:'justify-content:center'},h('button',{type:'button',class:'btn primary',onclick:()=>{location.hash='data';}},LG('データを取り込む','Import data')),h('button',{type:'button',class:'btn',onclick:()=>{save();const c=wsNew(LG('デモセンター（サンプル実績つき）','Demo center (with sample data)'),demoState());WS.list.push(c);wsPersist();wsSwitch(c.id);renderView();}},LG('サンプル実績で試す（デモ用センターを作成）','Try with sample data (creates a demo center)')))));
+    root.append(pe);return;
+  }
+  const n=sr.v.length,E=LANG==='en';
+  const p1=panel(LG('需要の推移と予測','Demand trend and forecast'),LG('棒は日別の件数、青い線は7日移動平均、点線は直近4週の曜日別平均にもとづく4週間先までの予測です。','Bars are daily volume, the blue line is the 7-day moving average, and the dotted line is a 4-week forecast based on the weekday averages of the last 4 weeks.'));
+  if(has.length>1||has.length===1)p1.append(seg([{v:-1,label:LG('合計','Total')}].concat(has.map(i=>({v:i,label:S.queues[i].name}))),anQ,v=>{anQ=v;renderView();},LG('表示するキュー','Queue to show')));
+  const tot=sr.v.reduce((x,y)=>x+y,0),openD=sr.v.filter(x=>x>0).length,avgOpen=openD?tot/openD:0;
+  let mx=0;sr.v.forEach((x,i)=>{if(x>sr.v[mx])mx=i;});
+  const last28=n>=28?sr.v.slice(n-28).reduce((x,y)=>x+y,0):null,prev28=n>=56?sr.v.slice(n-56,n-28).reduce((x,y)=>x+y,0):null;
+  let mape=null;if(n>=42){const base=wkAvg(sr,n-14,4);let e=0,c=0;for(let i=n-14;i<n;i++){if(sr.v[i]>0){e+=Math.abs(sr.v[i]-base[ymdDow(sr.dates[i])])/sr.v[i];c++;}}if(c)mape=e/c;}
+  let as=0,an=0;sr.a.forEach((x,i)=>{if(x){as+=x*sr.v[i];an+=sr.v[i];}});
+  const md=k=>{const p=k.split('-');return(+p[1])+'/'+(+p[2]);};
+  const st=h('div',{class:'stat'},
+    h('div',null,LG('期間','Period'),h('b',null,md(sr.dates[0])+LG('〜',' – ')+md(sr.dates[n-1]))),
+    h('div',null,LG('営業日の1日平均','Average per open day'),h('b',null,Math.round(avgOpen).toLocaleString(LG('ja-JP','en-US')))),
+    h('div',null,LG('最も多い日','Busiest day'),h('b',null,md(sr.dates[mx])+' '+(E?'('+DOW_EN[ymdDow(sr.dates[mx])]+') ':'（'+DOW[ymdDow(sr.dates[mx])]+'）')+sr.v[mx].toLocaleString(LG('ja-JP','en-US')))),
+    h('div',null,LG('直近4週の伸び','Last 4 weeks vs. prior'),h('b',{class:prev28&&last28/prev28-1>0.05?'mid':null},prev28?(last28/prev28-1>=0?'+':'')+((last28/prev28-1)*100).toFixed(1)+'%':'—')),
+    h('div',null,'AHT',h('b',null,an?Math.round(as/an)+LG('秒',' s'):'—')),
+    h('div',null,LG('予測のずれ（直近2週のMAPE）','Forecast error (MAPE, last 2 weeks)'),h('b',{class:mape!=null&&mape>0.15?'bad':mape!=null&&mape>0.08?'mid':null},mape==null?LG('6週分以上で表示','Needs 6+ weeks'):(mape*100).toFixed(1)+'%')));
+  p1.append(st);
+  /* chart */
+  const FC=28,base=wkAvg(sr,n,4),fc=[];const lp=sr.dates[n-1].split('-').map(Number);
+  for(let i=1;i<=FC;i++){const dd=new Date(Date.UTC(lp[0],lp[1]-1,lp[2]+i)),k=dd.getUTCFullYear()+'-'+pad2(dd.getUTCMonth()+1)+'-'+pad2(dd.getUTCDate());fc.push([k,base[(dd.getUTCDay()+6)%7]]);}
+  const N=n+FC,W=920,H=280,L=48,Rr=10,T=14,B=30,cw=(W-L-Rr)/N;
+  const vmax=Math.max(1,...sr.v,...fc.map(x=>x[1]))*1.1,Y=v=>T+(H-T-B)*(1-v/vmax);
+  const svg=s('svg',{viewBox:'0 0 '+W+' '+H,class:'chart',role:'img','aria-label':LG('日別の件数と予測','Daily volume and forecast')});
+  for(let g=0;g<=4;g++){const v=vmax/1.1*g/4,y=Y(v);svg.append(s('line',{x1:L,x2:W-Rr,y1:y,y2:y,class:'c-grid'}),s('text',{x:L-6,y:y+4,class:'c-l','text-anchor':'end'},Math.round(v).toLocaleString(LG('ja-JP','en-US'))));}
+  svg.append(s('rect',{x:L+n*cw,y:T,width:FC*cw,height:H-T-B,class:'c-fcz'}),s('text',{x:L+n*cw+6,y:T+14,class:'c-l'},LG('予測','Forecast')));
+  sr.v.forEach((v,i)=>{const r=s('rect',{x:L+i*cw+cw*0.15,y:Y(v),width:Math.max(1,cw*0.7),height:Math.max(0,H-B-Y(v)),class:'c-bar'+(ymdDow(sr.dates[i])>=5?' we':'')});r.append(s('title',null,md(sr.dates[i])+' '+(E?DOW_EN[ymdDow(sr.dates[i])]:DOW[ymdDow(sr.dates[i])])+' '+v.toLocaleString(LG('ja-JP','en-US'))));svg.append(r);});
+  let dma='';for(let i=6;i<n;i++){let m=0;for(let j=i-6;j<=i;j++)m+=sr.v[j];m/=7;dma+=(dma?'L':'M')+(L+i*cw+cw/2).toFixed(1)+' '+Y(m).toFixed(1);}
+  if(dma)svg.append(s('path',{d:dma,class:'c-ma'}));
+  let dfc='';fc.forEach(([k,v],i)=>{dfc+=(dfc?'L':'M')+(L+(n+i)*cw+cw/2).toFixed(1)+' '+Y(v).toFixed(1);});svg.append(s('path',{d:dfc,class:'c-fc'}));
+  const allD=sr.dates.concat(fc.map(x=>x[0]));allD.forEach((k,i)=>{if(ymdDow(k)===0&&(i%14===0||N<=70)){svg.append(s('text',{x:L+i*cw+cw/2,y:H-10,class:'c-l','text-anchor':'middle'},md(k)));}});
+  p1.append(h('div',{class:'scroll-x'},svg));
+  /* apply */
+  const ratio=last28!=null?(last28/28)/(tot/n):null;
+  if(ratio){const qs=anQ<0?sr.qs:[S.queues[anQ]];
+    p1.append(h('div',{class:'row',style:'margin-top:10px'},h('span',{class:'note',style:'margin:0'},LG('直近4週の水準は、全期間の平均の ','The last 4 weeks run at ')+ratio.toFixed(2)+LG(' 倍です。','× the full-period average.')),
+      h('button',{type:'button',class:'btn small',onclick:()=>{qs.forEach(q=>{const s1=seriesOf(S.queues.indexOf(q));if(!s1||s1.v.length<28)return;const r1=(s1.v.slice(-28).reduce((x,y)=>x+y,0)/28)/(s1.v.reduce((x,y)=>x+y,0)/s1.v.length);q.scale=Math.round(clamp(r1,0.5,2)*100)/100;});changed();anMsg=LG('直近4週の水準を「実績に対する倍率」に反映しました。','Applied the last-4-week level to “Multiplier on actuals”.');renderSettings();}},LG('この水準を需要に反映','Use this level for demand'))));
+    if(anMsg){p1.append(h('p',{class:'okmsg note'},anMsg));anMsg='';}}
+  root.append(p1);
+  /* weekday + intraday */
+  const p2=panel(LG('曜日と時間帯のくせ','Weekday and intraday patterns'),LG('曜日ごとの1日平均と、30分ごとの平均件数（平日と土日）です。','Average volume per weekday, and average volume per 30 minutes (weekdays vs. weekend).'));
+  const wsum=[0,0,0,0,0,0,0],wc=[0,0,0,0,0,0,0];sr.v.forEach((v,i)=>{const w=ymdDow(sr.dates[i]);wsum[w]+=v;wc[w]++;});const wav=wsum.map((x,i)=>wc[i]?x/wc[i]:0),wmx=Math.max(1,...wav);
+  const W2=420,H2=210,s2=s('svg',{viewBox:'0 0 '+W2+' '+H2,class:'chart',role:'img','aria-label':LG('曜日ごとの平均','Average by weekday')});
+  wav.forEach((v,i)=>{const bw=(W2-20)/7,x=10+i*bw,y=16+(H2-50)*(1-v/wmx);s2.append(s('rect',{x:x+bw*0.18,y:y,width:bw*0.64,height:H2-34-y,rx:4,class:i>=5?'c-we':'c-wd'}),s('text',{x:x+bw/2,y:y-4,class:'c-v'},Math.round(v).toLocaleString(LG('ja-JP','en-US'))),s('text',{x:x+bw/2,y:H2-16,class:'c-l','text-anchor':'middle'},E?DOW_EN[i]:DOW[i]));});
+  const vols=sr.qs.map(q=>q.data.vol).filter(Boolean),wdA=new Array(48).fill(0),weA=new Array(48).fill(0);
+  vols.forEach(V=>{for(let k=0;k<48;k++){let a=0;for(let d=0;d<5;d++)a+=V[d][k];wdA[k]+=a/5;weA[k]+=(V[5][k]+V[6][k])/2;}});
+  let k0=47,k1=0;for(let k=0;k<48;k++)if(wdA[k]>0||weA[k]>0){k0=Math.min(k0,k);k1=Math.max(k1,k);}if(k1<k0){k0=S.open*2;k1=S.close*2-1;}
+  const W3=480,H3=210,im=Math.max(1,...wdA,...weA),xs=k=>36+(W3-46)*(k-k0)/Math.max(1,k1-k0),ys=v=>14+(H3-44)*(1-v/im);
+  const s3=s('svg',{viewBox:'0 0 '+W3+' '+H3,class:'chart',role:'img','aria-label':LG('30分ごとの平均','Average per 30 minutes')});
+  for(let g=0;g<=3;g++){const y=ys(im*g/3);s3.append(s('line',{x1:36,x2:W3-10,y1:y,y2:y,class:'c-grid'}));}
+  const pth=A=>{let d='';for(let k=k0;k<=k1;k++)d+=(d?'L':'M')+xs(k).toFixed(1)+' '+ys(A[k]).toFixed(1);return d;};
+  s3.append(s('path',{d:pth(wdA),class:'c-ln1'}),s('path',{d:pth(weA),class:'c-ln2'}));
+  for(let k=k0;k<=k1;k+=4)s3.append(s('text',{x:xs(k),y:H3-12,class:'c-l','text-anchor':'middle'},Math.floor(k/2)+':'+(k%2?'30':'00')));
+  p2.append(h('div',{class:'two'},h('div',null,s2),h('div',null,s3,h('div',{class:'legend'},h('span',null,h('span',{class:'lg',style:'background:var(--accent)'}),LG('平日','Weekdays')),h('span',null,h('span',{class:'lg',style:'background:var(--amber)'}),LG('土日','Weekend'))))));
+  root.append(p2);
+}
+let anMsg='';
+
+/* ================= report ================= */
+function viewReport(root){
+  const w=curWS(),E=LANG==='en',T=ja=>LG(ja,EN[ja]||ja);
+  const doc=h('article',{class:'doc',id:'doc'});
+  const tools=h('div',{class:'rep-tools'});
+  if(!CL){tools.append(h('button',{type:'button',class:'btn primary',onclick:()=>{try{window.print();}catch(e){}}},LG('印刷・PDFで保存','Print / save as PDF')));}
+  const hb=h('button',{type:'button',class:'btn'+(CL?' primary':'')},LG('HTMLで保存','Save as HTML'));
+  hb.addEventListener('click',async()=>{const l=hb.textContent;try{await saveFile('wfm-report-'+S.weekStart+'.html',exportDoc(doc),'text/html');hb.textContent=tr('保存しました');setTimeout(()=>{hb.textContent=l;},2000);}catch(e){if(e&&e.code==='declined')return;hb.textContent=tr('保存できませんでした');setTimeout(()=>{hb.textContent=l;},2500);}});
+  tools.append(hb,h('button',{type:'button',class:'btn ghost',onclick:()=>{location.hash='centers';}},LG('表紙の情報を編集','Edit cover details')));
+  if(CL)tools.append(h('span',{class:'note'},LG('この画面では印刷できないため、HTMLで保存してから開いて印刷（PDF保存）してください。','Printing is not available here. Save as HTML, open the file, then print or save as PDF.')));
+  root.append(tools);
+  const today=new Date();
+  doc.append(h('header',{class:'doc-h'},w.logo?h('img',{src:w.logo,alt:'',class:'doc-logo'}):null,h('div',null,h('div',{class:'doc-k'},LG('要員計画レポート','Staffing plan report')),h('h1',null,w.name),h('div',{class:'doc-m'},[w.client,LG('対象週 ','Target week ')+weekRange()+'（'.replace('（',E?' (':'（')+seasonLabel()+(E?')':'）'),LG('作成日 ','Date ')+today.toLocaleDateString(LG('ja-JP','en-US')),w.author?LG('作成者 ','Prepared by ')+w.author:null].filter(Boolean).join(' · ')))));
+  const k=$('#kpis').cloneNode(true);k.removeAttribute('id');
+  doc.append(h('h2',null,LG('サマリー','Summary')),k);
+  const grab=(fn,titles,prep)=>{const keep=[hmQ,curDay];if(prep)prep();const tmp=h('div');fn(tmp);hmQ=keep[0];curDay=keep[1];
+    return [...tmp.children].filter(p=>{const t=p.querySelector('h3');return t&&titles.indexOf(t.textContent)>=0;}).map(p=>{p.querySelectorAll('button,.seg,input,select,textarea,.drop,label.nf,.whatif,.legend + .row').forEach(x=>x.remove());p.querySelectorAll('svg').forEach(x=>{x.style.minWidth='0';x.style.width='100%';});return p;});};
+  const tips=grab(viewSchedule,[T('改善のヒント')]);
+  tips.forEach(p=>doc.append(p));
+  const need=grab(viewNeed,[T('曜日×時間帯の必要人数'),T('必要人数のまとめ'),T('成熟度別の内訳')],()=>{hmQ=-1;});
+  need.forEach((p,i)=>{if(i===0)p.querySelectorAll('p.note').forEach(x=>x.remove());doc.append(p);});
+  const money=grab(viewProfit,[LG('月間の収支（シフト表ベース）','Monthly P&L (based on the schedule)'),T('単位あたりの数字')]);
+  money.forEach(p=>doc.append(p));
+  /* assumptions */
+  const as=h('div',{class:'panel'},h('h3',null,LG('前提条件','Assumptions')));
+  const rowsA=[[LG('営業時間','Opening hours'),S.open+':00–'+S.close+':00'],[LG('繁閑の時期','Season'),seasonLabel()+' (×'+(S.seasons[S.season]||1)+')'],[LG('シュリンケージ・欠勤率','Shrinkage / absence'),S.shrink+'% / '+S.absence+'%'],[LG('FTの勤務','FT shifts'),LG(S.ftHours+'時間 × 週'+S.ftDays+'日',S.ftHours+' h × '+S.ftDays+' days/week')],[LG('PTの勤務','PT shifts'),LG(S.ptHours+'時間 × 週'+S.ptDays+'日まで',S.ptHours+' h × up to '+S.ptDays+' days/week')],[LG('残業','Overtime'),S.otOn?LG('1日'+S.otDay+'時間・週'+S.otWeek+'時間まで',S.otDay+' h/day, '+S.otWeek+' h/week max'):LG('使わない','Off')],[LG('基準AHT・FCR','Standard AHT / FCR'),S.aht+LG('秒',' s')+' / '+S.fcr+'%'],['SME',LG('1人あたりNEWBIE 目標'+S.smeRatio+'・上限'+S.smeMax,'NEWBIEs per SME: target '+S.smeRatio+', max '+S.smeMax)],[LG('リーダー・SV','Leaders / SVs'),LG('リーダー1人に'+S.ldRatio+'人・SV1人に'+S.svRatio,'1 leader per '+S.ldRatio+', 1 SV per '+S.svRatio)]];
+  as.append(h('table',{class:'data'},h('tbody',null,rowsA.map(r=>h('tr',null,h('td',null,r[0]),h('td',{style:'text-align:start;white-space:normal'},r[1]))))));
+  as.append(h('table',{class:'data',style:'margin-top:14px'},h('thead',null,h('tr',null,[LG('キュー','Queue'),LG('種類','Type'),LG('受付','Hours'),'AHT',LG('目標','Target'),LG('需要のもと','Demand basis')].map(x=>h('th',null,x)))),h('tbody',null,S.queues.map(q=>h('tr',null,h('td',null,q.name),h('td',null,QT[q.type]),h('td',null,q.from+':00–'+q.to+':00'),h('td',null,q.aht+LG('秒',' s')),h('td',null,q.type==='out'?LG('稼働率 ','Occupancy ')+q.occ+'%':q.sl+'% / '+q.sec+LG('秒',' s')),h('td',{style:'white-space:normal'},q.src==='data'&&q.data?LG('実績 ','Actuals ')+q.data.from+'〜'+q.data.to+(q.scale!==1?' ×'+q.scale:''):LG('平日 ','Weekday ')+q.daily.toLocaleString(LG('ja-JP','en-US'))+LG('件/日',' /day')))))));
+  doc.append(as);
+  const roster=grab(viewSchedule,[T('週間シフト表')]);
+  roster.forEach(p=>{p.classList.add('pb');doc.append(p);});
+  doc.append(h('footer',{class:'doc-f'},h('span',null,'WFM Planner'),h('span',null,(w.client?w.client+' · ':'')+w.name+' · '+today.toLocaleDateString(LG('ja-JP','en-US')))));
+  root.append(doc);
+}
+function exportDoc(doc){
+  const css=document.querySelector('head style').textContent,w=curWS();
+  return '<!DOCTYPE html><html lang="'+LANG+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+escH(w.name+' — '+LG('要員計画レポート','Staffing plan report'))+'</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap"><style>'+css+'</style></head><body class="export">'+doc.outerHTML+'</body></html>';
+}
+const escH=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= language ================= */
+function applyLang(){document.documentElement.lang=LANG;
+  $('#brandSub').textContent=LG('要員計画・シフト作成','Workforce management');
+  $('#repBtn').textContent=LG('レポート','Report');$('#bkBtn .t').textContent=LG('バックアップ','Backup');$('#bkBtn').setAttribute('aria-label',LG('バックアップ（JSON）','Backup (JSON)'));
+  $('#settings').setAttribute('aria-label',LG('設定','Settings'));
+  const el=$('#langsw');el.textContent='';el.append(seg([{v:'ja',label:'日本語'},{v:'en',label:'English'}],LANG,v=>{if(v===LANG)return;LANG=v;try{localStorage.setItem('wfm-lang',v);}catch(e){}applyLang();renderSettings();renderTabs();recalc();if(tab==='data'||tab==='members'||XV.indexOf(tab)>=0)renderView();},'言語 / Language'));
+  renderHead();}
+function weekRange(){const wd=weekDates(),f=d=>(d.getUTCMonth()+1)+'/'+d.getUTCDate();return f(wd[0])+LG('〜',' – ')+f(wd[6]);}
+function seasonLabel(){return tr({normal:'通常期',peak:'繁忙期',low:'閑散期'}[S.season]);}
+function wsAvatar(w,big){return w.logo?h('img',{src:w.logo,alt:''}):h('span',{class:'ava',style:big?'width:36px;height:36px;font-size:16px;border-radius:9px':null},(w.name||'?').trim().slice(0,1).toUpperCase());}
+function renderHead(){
+  if(!WS)return;const w=curWS();
+  const b=$('#wsBtn');b.textContent='';b.append(wsAvatar(w),h('span',{class:'nm'},w.name+(w.client?' · '+w.client:'')),h('span',{class:'cv','aria-hidden':'true'},'▾'));
+  b.setAttribute('aria-label',LG('センター・プランを切り替える（いま：','Switch center or plan (current: ')+w.name+LG('）',')'));
+  $('#appEyebrow').textContent=(w.client?w.client+' · ':'')+LG('要員計画','Staffing plan');
+  $('#appTitle').textContent=w.name;
+  $('#appSub').textContent=LG('対象週 ','Target week ')+weekRange()+' · '+seasonLabel()+' · '+LG('メンバー '+S.members.length+'人','Members '+S.members.length)+' · '+LG('キュー '+S.queues.length+'つ',S.queues.length+' queues');
+  document.title=w.name+' — WFM Planner';
+}
+$('#wsBtn').addEventListener('click',()=>{location.hash='centers';});
+$('#repBtn').addEventListener('click',()=>{location.hash='report';});
+$('#bkBtn').addEventListener('click',bkOpen);$('#bkClose').addEventListener('click',()=>$('#bkDlg').close());
+$('#aboutBtn').addEventListener('click',()=>{const b=$('#aboutBody');b.textContent='';
+  b.append(h('h2',{id:'aboutT'},'WFM Planner'),h('p',null,LG('バージョン 3.0','Version 3.0')),
+    h('p',null,LG('実績データから需要をつくり、スキル・成熟度・希望休を加味して、電話・チャット・発信のシフトを自動で組みます。','Builds demand from historical data and automatically schedules phone, chat and outbound shifts, taking skills, proficiency and day-off requests into account.')),
+    h('ul',null,[LG('Erlang Cによる必要人数（30分単位、成熟度・欠勤・シュリンケージ込み）','Erlang C staffing per 30 minutes, including proficiency, absence and shrinkage'),LG('スキル・成熟度・SME比率・希望休・残業を考慮した自動シフト','Automatic scheduling with skills, proficiency, SME ratios, day-off requests and overtime'),LG('需要の推移と予測、予測のずれ（MAPE）','Demand trends, forecast and forecast error (MAPE)'),LG('収支と単位あたりの数字','P&L and unit economics'),LG('複数センター・プランの管理と比較、印刷できるレポート','Multiple centers and plans with comparison, and a printable report')].map(x=>h('li',null,x))),
+    h('p',null,h('b',null,LG('データの扱い：','Your data: ')),LG('入力した内容と取り込んだデータはこのブラウザの中だけに保存され、外部には送信されません。別の端末へ移すときはJSONのバックアップを使ってください。','Everything you enter or import is stored only in this browser and is never sent anywhere. Use a JSON backup to move it to another device.')));
+  $('#aboutDlg').showModal();});
+$('#aboutClose').addEventListener('click',()=>$('#aboutDlg').close());
+/* ================= boot ================= */
+/* ================= backup: download / upload JSON (one center or all centers) ================= */
+const bkR=x=>x;
+let bkMsg=null,bkFile=null,bkConfirm=false;
+const bkSafe=n=>{const a=String(n||'').normalize('NFKC').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);return a||'center';};
+const bkYmd=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
+const bkLoc=()=>LANG==='en'?'en-US':'ja-JP';
+function bkCenter(x){return{name:x.name,client:x.client||'',author:x.author||'',logo:x.logo||null,s:clone(x.id===WS.cur?S:(x.s||{}))};}
+function bkJSON(all){save();const L=all?WS.list:[curWS()];return JSON.stringify({app:'wfm-planner',kind:'workspaces',v:2,scope:all?'all':'one',exportedAt:new Date().toISOString(),list:L.map(bkCenter)},null,1);}
+async function bkDownload(btn,all){const l=btn.textContent;try{await saveFile('wfm-planner-'+(all?'all-centers':bkSafe(curWS().name))+'-'+bkYmd()+'.json',bkJSON(all),'application/json');btn.textContent=LG('保存しました','Saved');setTimeout(()=>{btn.textContent=l;},2000);}catch(e){if(e&&e.code==='declined')return;btn.textContent=LG('保存できませんでした','Could not save');setTimeout(()=>{btn.textContent=l;},2500);}}
+function bkParse(text){
+  let o=null;try{o=JSON.parse(text);}catch(e){return{err:LG('JSONとして読めませんでした。','Could not read it as JSON.')};}
+  if(!o||o.app!=='wfm-planner')return{err:LG('WFMプランナーのバックアップではありません。','This is not a WFM Planner backup.')};
+  if(Array.isArray(o.list)){const list=o.list.filter(x=>x&&typeof x==='object'&&x.s&&typeof x.s==='object').map(x=>Object.assign({},x,{v:3}));return list.length?{list:list,at:o.exportedAt}:{err:LG('復元できるセンターがありませんでした。','No centers to restore.')};}
+  if(o.state&&typeof o.state==='object')return{list:[{name:LG('復元したセンター','Restored center'),client:'',author:'',logo:null,s:o.state,v:o.v}],at:o.exportedAt,legacy:true};
+  return{err:LG('復元できるセンターがありませんでした。','No centers to restore.')};
+}
+function bkSummary(x){let N=null;try{N=hydrate(clone(x.s||{}),x.v||3);}catch(e){}if(!N)return'';const dq=N.queues.filter(q=>q.src==='data'&&q.data).length;
+  return LG('キュー '+N.queues.length+'・メンバー '+N.members.length+'人'+(dq?'・実績データ '+dq+'キュー':'')+(N.weekStart?'・対象週 '+N.weekStart:''),N.queues.length+' queues · '+N.members.length+' members'+(dq?' · historical data for '+dq+' queue'+(dq===1?'':'s'):'')+(N.weekStart?' · week of '+N.weekStart:''));}
+const bkLogo=l=>typeof l==='string'&&/^data:image\/(png|jpe?g|webp|gif);base64,/.test(l)&&l.length<400000?l:null;
+function bkUniq(name){const base=String(name||LG('名称未設定','Untitled')).slice(0,60);let n=base,k=2;while(WS.list.some(w=>w.name===n))n=base+' ('+(k++)+')';return n;}
+function bkAdd(list){
+  save();const added=[];
+  list.forEach(x=>{const n=wsNew(bkUniq(x.name),hydrate(clone(x.s||{}),x.v||3));n.client=String(x.client||'').slice(0,60);n.author=String(x.author||'').slice(0,60);n.logo=bkLogo(x.logo);WS.list.push(n);added.push(n);});
+  wsPersist();cmpCache=null;if(added.length===1)wsSwitch(added[0].id);return added.length;
+}
+function bkOverwrite(x){
+  const w=curWS();S=hydrate(clone(x.s||{}),x.v||3);w.s=S;
+  if(x.name)w.name=String(x.name).slice(0,60);w.client=String(x.client||'').slice(0,60);w.author=String(x.author||'').slice(0,60);w.logo=bkLogo(x.logo);
+  save();wsPersist();cmpCache=null;editQ=0;hmQ=-1;curDay=0;renderSettings();recalc();renderHead();
+}
+function bkAfter(msg){bkFile=null;bkConfirm=false;bkMsg={t:msg};renderView();bkRefresh();}
+function bkUI(){
+  const wrap=h('div',{class:'bk'}),w=curWS();
+  if(bkMsg){wrap.append(h('p',{class:'okmsg',style:'margin:0 0 10px'},bkR(bkMsg.t)));bkMsg=null;}
+  const b1=h('button',{type:'button',class:'btn small primary'},bkR(LG('このセンターをダウンロード','Download this center')));b1.addEventListener('click',()=>bkDownload(b1,false));
+  const b2=h('button',{type:'button',class:'btn small'},bkR(LG('すべてのセンターをダウンロード（'+WS.list.length+'件）','Download all centers ('+WS.list.length+')')));b2.addEventListener('click',()=>bkDownload(b2,true));
+  wrap.append(h('div',{class:'bk-sec'},h('div',{class:'bk-h'},h('span',{class:'bk-i'},'⤓'),bkR(LG('ダウンロード（バックアップ）','Download (back up)'))),
+    h('div',{class:'row'},b1,b2),
+    h('p',{class:'note',style:'margin:8px 0 0'},bkR(LG('いまのセンター：'+w.name+'（'+bkSummary(bkCenter(w))+'）','Current center: '+w.name+' ('+bkSummary(bkCenter(w))+')'))),
+    h('p',{class:'note',style:'margin:4px 0 0'},bkR(LG('設定・キュー（取り込んだ実績の集計を含む）・メンバー・対象週・センター情報（ロゴを含む）を1つのJSONファイルに保存します。','Saves settings, queues (incl. imported historical aggregates), members, the target week and center details (incl. logo) in one JSON file.')))));
+  const box=h('div',{class:'bk-prev'});
+  const show=()=>{box.textContent='';const f=bkFile;if(!f)return;
+    if(f.err){box.append(h('p',{class:'errmsg',style:'margin:0'},bkR(f.err)));return;}
+    box.append(h('p',{class:'note',style:'margin:0 0 6px'},bkR(LG('ファイル：','File: ')+(f.name||'')+(f.at?LG('（作成 ',' (created ')+new Date(f.at).toLocaleString(bkLoc())+LG('）',')'):'')+(f.legacy?LG('・以前の形式',' · older format'):''))));
+    box.append(h('ul',{class:'bk-list'},f.list.map(x=>h('li',null,h('b',null,bkR(x.name||LG('名称未設定','Untitled'))),h('span',null,bkR(' — '+bkSummary(x)))))));
+    const row=h('div',{class:'row',style:'margin-top:8px'});
+    row.append(h('button',{type:'button',class:'btn small primary',onclick:()=>{const n=bkAdd(f.list);bkAfter(LG(n+'件のセンターを追加しました。'+(n===1?'追加したセンターを開いています。':'右上のセンター名から切り替えられます。'),'Added '+n+' center'+(n===1?'':'s')+'.'+(n===1?' The new center is open.':' Switch from the center name at the top.')));}},bkR(LG('センターとして追加（'+f.list.length+'件）','Add as center'+(f.list.length===1?'':'s')+' ('+f.list.length+')'))));
+    if(f.list.length===1){const ob=h('button',{type:'button',class:'btn small'+(bkConfirm?' danger':'')},bkR(bkConfirm?LG('本当に上書きする','Really overwrite'):LG('いまのセンター（'+curWS().name+'）に上書き','Overwrite current center ('+curWS().name+')')));
+      ob.addEventListener('click',()=>{if(!bkConfirm){bkConfirm=true;show();return;}bkOverwrite(f.list[0]);bkAfter(LG('いまのセンターをバックアップの内容で上書きしました。','Overwrote the current center with the backup.'));});row.append(ob);
+      if(bkConfirm)row.append(h('button',{type:'button',class:'btn small ghost',onclick:()=>{bkConfirm=false;show();}},bkR(LG('やめる','Cancel'))));}
+    box.append(row);
+    if(f.list.length===1)box.append(h('p',{class:'note',style:'margin:6px 0 0'},bkR(LG('「追加」はいまのデータを残したまま新しいセンターを作ります。「上書き」はいまのセンターの中身を置き換えます。','“Add” keeps your current data and creates a new center. “Overwrite” replaces the contents of the current center.'))));
+  };
+  wrap.append(h('div',{class:'bk-sec'},h('div',{class:'bk-h'},h('span',{class:'bk-i'},'⤒'),bkR(LG('アップロード（復元）','Upload (restore)'))),
+    dropZone(LG('バックアップのJSONをここにドラッグするか、','Drag a backup JSON here, or '),(text,enc,name)=>{bkConfirm=false;bkFile=text==null?{err:LG('ファイルを読めませんでした。','Could not read the file.')}:Object.assign(bkParse(text),{name:name});show();},'.json,application/json'),box,
+    h('p',{class:'note',style:'margin:8px 0 0'},bkR(LG('このツールでダウンロードしたJSON（以前の形式を含む）を読み込めます。ファイルはブラウザの中だけで読み込み、どこにも送信しません。','Reads JSON downloaded from this tool (including older formats). Files are read only in your browser and sent nowhere.')))));
+  show();return wrap;
+}
+function bkRefresh(){const b=$('#bkBody'),d=$('#bkDlg');if(b&&d&&d.open){b.textContent='';b.append(bkUI());}}
+function bkOpen(){const d=$('#bkDlg');$('#bkT').textContent=LG('バックアップ（JSON）','Backup (JSON)');$('#bkClose').textContent=LG('閉じる','Close');const b=$('#bkBody');b.textContent='';b.append(bkUI());try{d.showModal();}catch(e){d.setAttribute('open','');}}
+
+function setTab(){const t=location.hash.slice(1);tab=TABS.some(x=>x[0]===t)||XV.indexOf(t)>=0?t:'need';renderTabs();if(R)renderView();window.scrollTo(0,0);}
+window.addEventListener('hashchange',setTab);
+applyLang();
+renderSettings();
+tab=TABS.some(x=>x[0]===location.hash.slice(1))||XV.indexOf(location.hash.slice(1))>=0?location.hash.slice(1):'need';
+renderTabs();
+recalc();
+if(tab==='data'||XV.indexOf(tab)>=0)renderView();
+/* ================= CX Advisory Suite bridge ================= */
+let SUITE = null, SUITE_E = null, suiteTimer = null;
+function suiteSum() {
+  let sl = null;
+  try { const ix = S.queues.map((q, i) => i).filter(i => S.queues[i].type !== 'out' && SC.qRes[i] && SC.qRes[i].week != null); const v = ix.reduce((a, i) => a + SC.qRes[i].vol, 0); if (v) sl = ix.reduce((a, i) => a + SC.qRes[i].week * SC.qRes[i].vol, 0) / v * 100; } catch (e) {}
+  return {center: String(curWS().name || '').slice(0, 60), agentsPeak: Math.ceil((P && P.agentHeads || 0) - 1e-9), fte: P ? Math.round(P.agentHeads * 10) / 10 : null, have: ST ? ST.heads : null, sl: sl != null ? Math.round(sl * 10) / 10 : null, cost: FS ? Math.round(FS.cost) : null, demo: !!curWS().demo};
+}
+function suiteEmitSoon() {
+  if (!SUITE_E || !SUITE) return; clearTimeout(suiteTimer);
+  suiteTimer = setTimeout(() => { try { SUITE_E.emit({suite: 'cx-suite', tool: 'wfm', caseId: SUITE.caseId, data: suiteSum()}); } catch (e) {} }, 1200);
+}
+function suiteLink(inp) {
+  try {
+    if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string' || !WS) return;
+    SUITE = inp; const nm = String(inp.case?.name || 'Suite case').slice(0, 60);
+    let w = WS.list.find(x => x.suiteCase === inp.caseId);
+    if (!w) {
+      save(); w = wsNew(nm, inp.case?.demo ? demoState() : clone(DEFAULTS)); if (!inp.case?.demo) w.s.members = sampleMembers(); else w.demo = true;
+      w.client = nm; w.author = 'Alex CX Advisory'; w.suiteCase = inp.caseId; WS.list.push(w); wsPersist(); wsSwitch(w.id);
+    } else if (WS.cur !== w.id) wsSwitch(w.id);
+    suiteEmitSoon();
+  } catch (e) {}
+}
+(async () => {
+  try { SUITE_E = (await window.claude?.use?.('embed')) || null; } catch (e) { SUITE_E = null; }
+  if (!SUITE_E) return;
+  try { SUITE_E.fit?.(true); } catch (e) {}
+  suiteLink(SUITE_E.input?.()); SUITE_E.onInput?.(suiteLink);
+})();
+{ const _r0 = recalc; recalc = function () { _r0.apply(this, arguments); suiteEmitSoon(); }; }
+
+})();
+</script>
+</body>
+</html>

@@ -1,11 +1,6 @@
-JSONパス,型,内容
-id,string,案件ID
-updated,number,更新日時（Unixミリ秒）
-meta,object,クライアント名・対象窓口・業種・提案者・日付・範囲・目標
-kpi,object,受付件数・AHT・FTE・時間・FCR・CSAT・目標値
-obs,array,現場検証ログ（事象・根拠・影響度・頻度）
-itv,array,聞き取りログ（役割・人数・コメント・深刻度）
-mat,object,8領域×3項目の成熟度（1〜5）
-init,array,施策カタログ・適用フラグ・効果係数
-biz,object,シナリオ・単価・初期費用・請求割合・割引率
-ai,object|null,AIによる提案文章（任意）
+path,body の項目,型,説明
+data/users/<id>/cases/<caseId>,v,number,形式の版（1）
+data/users/<id>/cases/<caseId>,updated,number,案件の更新時刻（ミリ秒）。新しい方を採用
+data/users/<id>/cases/<caseId>,json,string,案件1件のJSON（KPI、呼量、打ち手、タスク、RACIなど。個人情報は入れない）
+data/users/<id>/meta/playbook,v,number,形式の版（1）
+data/users/<id>/meta/playbook,json,string,プレイブック（判定基準、方針、打ち手、落とし穴、改善実績、研修の知見）

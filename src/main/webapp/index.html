@@ -3,42 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CXデスク診断ワークベンチ</title>
-<meta name="description" content="問い合わせ窓口・CXセンター向けコンサルティングの診断ワークベンチ。案件情報、KPI、現場検証ログ、聞き取りログ、成熟度評価を入力すると、課題の優先順位、施策の効果と難易度マトリクス、待ち行列モデルによる人員試算、3年間のビジネスケースと感度分析を計算し、提案書を自動で組み立てる。案件ごとに保存でき、提案書はファイルとして書き出せる。">
-
-
-
-<link rel="stylesheet" href="./css/base.css">
-<link rel="stylesheet" href="./css/workbench.css">
-<link rel="icon" href="./images/favicon.svg" type="image/svg+xml">
+<title>CX Advisory Suite</title>
+<meta name="description" content="コールセンター・カスタマーサービス改善のためのコンサルティング用ワークスペース（診断、改善設計、要員、ROI、委託比較、当日運用、人材・労務、タスク、効果測定、QBR）">
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;700&display=swap">
+<link rel="stylesheet" href="/css/suite.css">
+<script src="/js/config.js"></script>
+<script src="/js/services/platform.js"></script>
 </head>
 <body>
-
-
-
-<header class="top"><div class="w">
- <b>CX診断ワークベンチ</b>
- <select id="caseSel" aria-label="案件を選ぶ"></select>
- <button class="tb" id="bNew">新規案件</button>
- <button class="tb" id="bDup">複製</button>
- <button class="tb" id="bDel">削除</button>
- <button class="tb" id="bBackup">バックアップ</button>
- <button class="tb" id="bRestore">復元</button>
- <input type="file" id="backupFile" accept=".json,application/json" hidden>
- <button class="tb" id="bCloud">クラウド</button>
- <span class="st" role="status" id="saveSt">読み込み中…</span>
-</div></header>
-<nav class="steps" aria-label="ステップ"><div class="w scroll" id="stepNav" role="tablist"></div></nav>
-<main id="main"><p class="lead">読み込み中…</p></main>
-
-<div id="dlg" hidden style="position:fixed;inset:0;background:rgba(10,20,35,.55);z-index:50;display:grid;place-items:center;padding:16px">
- <div class="card" style="max-width:640px;width:100%;margin:0">
-  <h3 id="dlgT"></h3><div id="dlgB"></div>
-  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="dlgC">閉じる</button><button class="btn p" id="dlgOk" hidden>実行</button></div>
- </div>
+<header id="top">
+  <div class="brand"><b>CX Advisory Suite</b><span id="brandSub">Alex CX Advisory</span></div>
+  <div class="caseSel"><label for="caseSel" class="sr">案件</label><select id="caseSel"></select></div>
+  <div class="srch" role="search"><label for="q" class="sr">検索</label><input id="q" type="search" autocomplete="off" spellcheck="false" aria-controls="qRes"><div id="qRes" class="qRes" role="listbox" hidden></div></div>
+  <div class="tb">
+    <button id="bNew" class="btn">＋ <span data-i="新規案件|New case"></span></button>
+    <button id="bBk" class="btn ghost" data-i="バックアップ|Backup"></button>
+    <button id="bLang" class="btn ghost">EN</button>
+    <button id="bAI" class="btn ai" aria-expanded="false"><span class="spark">✦</span> AI</button>
+  </div>
+</header>
+<div id="wrap">
+  <nav id="nav" aria-label="modules"></nav>
+  <section id="stage">
+    <div id="status" class="status"></div>
+    <main id="main"><p class="boot">読み込み中…</p></main>
+    <div id="embeds"></div>
+  </section>
+  <aside id="ai" hidden>
+    <div class="aiHead"><b>✦ <span data-i="AIコパイロット|AI copilot"></span></b><button id="aiX" class="x" aria-label="close">×</button></div>
+    <div id="aiQuick" class="aiQuick"></div>
+    <p class="aiDisc" data-i="AIの回答は下書きです。誤りを含むことがあるので、確認してから使ってください。|AI answers are drafts and can be wrong; check before you use them."></p>
+    <div id="aiLog" class="aiLog" aria-live="polite"></div>
+    <form id="aiForm" class="aiForm">
+      <textarea id="aiIn" rows="3" placeholder=""></textarea>
+      <div class="aiOpts"><label class="chk"><input type="checkbox" id="aiAgg" checked> <span data-i="送るのは集計値と入力値だけ（個人名を入れない）|Send only aggregates and inputs (no personal names)"></span></label><button class="btn ai" id="aiSend" type="submit" data-i="送信|Send"></button></div>
+    </form>
+  </aside>
 </div>
-
-
-<script type="module" src="./js/controllers/workbench.js"></script>
+<div id="dlg" class="dlg" hidden><div class="dlgBox" role="dialog" aria-modal="true"><h3 id="dlgT"></h3><div id="dlgB"></div><div id="dlgF" class="dlgF"></div></div></div>
+<div id="toast" class="toast" role="status"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<script src="/js/controllers/core.js"></script>
+<script src="/js/models/data.js"></script>
+<script src="/js/models/store.js"></script>
+<script src="/js/services/ops.js"></script>
+<script src="/js/services/ai.js"></script>
+<script src="/js/services/embed.js"></script>
+<script src="/js/views/home.js"></script>
+<script src="/js/views/reasons.js"></script>
+<script src="/js/views/rta.js"></script>
+<script src="/js/views/people.js"></script>
+<script src="/js/views/bpo.js"></script>
+<script src="/js/views/impact.js"></script>
+<script src="/js/services/sfdc.js"></script>
+<script src="/js/views/pm.js"></script>
+<script src="/js/views/report.js"></script>
+<script src="/js/views/playbook.js"></script>
+<script src="/js/views/account.js"></script>
+<script src="/js/services/search.js"></script>
+<script src="/js/controllers/boot.js"></script>
 </body>
 </html>

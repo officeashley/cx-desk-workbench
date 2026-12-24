@@ -1,0 +1,267 @@
+'use strict';
+/* KPI definitions, playbook defaults (from the hearing sheet), industry templates, levers, demo case */
+
+const KPI_DEF = [
+  {k: 'sl', ja: 'サービスレベル', en: 'Service level', u: '%', hi: 1},
+  {k: 'aban', ja: '放棄率', en: 'Abandon rate', u: '%'},
+  {k: 'aht', ja: 'AHT', en: 'AHT', u: '分', ue: 'min'},
+  {k: 'fcr', ja: 'FCR（一次解決率）', en: 'FCR', u: '%', hi: 1},
+  {k: 'rcr', ja: '再入電率', en: 'Repeat contact rate', u: '%'},
+  {k: 'tr', ja: '転送率', en: 'Transfer rate', u: '%'},
+  {k: 'csat', ja: 'CSAT', en: 'CSAT', u: '%', hi: 1},
+  {k: 'occ', ja: '稼働率', en: 'Occupancy', u: '%'},
+  {k: 'adh', ja: 'スケジュール遵守率', en: 'Schedule adherence', u: '%', hi: 1},
+  {k: 'abs', ja: '欠勤率', en: 'Absenteeism', u: '%'},
+  {k: 'attr', ja: '年間離職率', en: 'Annual attrition', u: '%'},
+  {k: 'ret90', ja: '90日定着率', en: '90-day retention', u: '%', hi: 1},
+  {k: 'sme', ja: 'SME1人あたりの新人', en: 'New hires per SME', u: '人', ue: 'ppl', d: 1},
+  {k: 'tqbq', ja: 'TQとBQのFCR差', en: 'TQ–BQ FCR gap', u: 'pt', d: 1},
+  {k: 'qacs', ja: 'QAとCSATの相関 r', en: 'QA–CSAT r', u: '', d: 2, hi: 1},
+  {k: 'hold', ja: '平均保留時間', en: 'Avg hold', u: '秒', ue: 'sec', d: 0}
+];
+
+/* Playbook = Alex's standards. Thresholds from hearing sheet A-2 (adopted), plus I-2 additions. */
+const PB_DEFAULT = {
+  v: 1,
+  th: {
+    sl: {dir: 'hi', good: 80, warn: 70}, aban: {dir: 'lo', good: 3, warn: 8}, aht: {dir: 'rel', good: 10, warn: 20},
+    fcr: {dir: 'hi', good: 80, warn: 70}, rcr: {dir: 'lo', good: 10, warn: 20}, tr: {dir: 'lo', good: 5, warn: 10},
+    csat: {dir: 'hi', good: 85, warn: 75}, occ: {dir: 'band', good: [80, 88], warn: [75, 92]}, adh: {dir: 'hi', good: 90, warn: 85},
+    abs: {dir: 'lo', good: 5, warn: 8}, attr: {dir: 'lo', good: 25, warn: 40}, ret90: {dir: 'hi', good: 85, warn: 70},
+    sme: {dir: 'lo', good: 5, warn: 8}, tqbq: {dir: 'lo', good: 8, warn: 12}, qacs: {dir: 'hi', good: .4, warn: .3}, hold: {dir: 'lo', good: 60, warn: 120}
+  },
+  principles: [
+    'サービスレベルが回復する前に人を減らさない。順番は「立て直し → 呼量削減と自動化 → 人員の最適化」。',
+    '人数の削減は自然減と派遣・契約の調整で行い、解雇はしない。',
+    'AIの導入を最初の打ち手にしない。まず業務と知識を整え、オペレーター支援から入れる。',
+    '最初に人を入れ替えない。ツールの導入から入らない。すべての指標を同時に追わない。',
+    '現場の声を聞かずに目標だけ上げない。初週に通話を聞き、AHTが長い原因を用件別に分解する。',
+    'AHTは短いほど良いのではない。目標の±10%の帯で見て、短すぎる人は応対の抜けを確認する（保険は本人確認と説明があるため上振れだけを見る）。',
+    'QAのフィードバックは監査後24時間以内に本人へ。週次のグループコーチングを併用する。',
+    'キャリブレーションは2週ごと、ばらつき5%未満。監査者の監査を週次で行う。',
+    '監査の不備は「本人が防げたもの」と「仕組みの問題」に分けて扱う。',
+    '効果は導入前8週と導入後8週で比べ、週ごとのぶれ（標準偏差）の2倍を超えたら効果ありとする。',
+    'インプット指標（自分で動かせる行動）とアウトプット指標（結果）を分けて追う。目標未達は数字と原因で語る。',
+    '人選は言語力だけでなく応対への適性で行う。非音声業務からの異動は電話応対への抵抗に注意する。'
+  ],
+  rmap: [
+    {ph: 30, ja: 'データの棚卸しとKPI定義の統一。日次で見える化する', en: 'Inventory data; align KPI definitions; daily visibility'},
+    {ph: 30, ja: '現場の観察と全員との1on1。初週に通話を聞く', en: 'Floor observation and 1:1s; listen to calls in week 1'},
+    {ph: 30, ja: 'AHTが長い原因を用件別に分解する', en: 'Break down long AHT by contact reason'},
+    {ph: 30, ja: '最大の痛み1〜2つを止める（ピークの配置、エスカレーションの詰まり）', en: 'Stop the 1–2 biggest pains (peak coverage, escalation jams)'},
+    {ph: 30, ja: '研修と会議を呼量の少ない時間帯へ移す', en: 'Move training and meetings to low-volume hours'},
+    {ph: 60, ja: '根本原因への打ち手（シフトの形、TQ・BQのコーチング、ナレッジ、QA基準）', en: 'Root-cause fixes: shift shapes, TQ/BQ coaching, knowledge, QA criteria'},
+    {ph: 60, ja: 'SV・リーダーの時間の使い方を決め、週次レビュー（WBR）を定着させる', en: 'Define SV time use; embed weekly business review'},
+    {ph: 60, ja: '状況の先回り通知を始め、状況確認の電話を減らす', en: 'Start proactive status notifications'},
+    {ph: 90, ja: '仕組み化（研修体系、SME制度、評価とインセンティブ）', en: 'Systemize: curriculum, SME program, evaluation & incentives'},
+    {ph: 90, ja: 'AIの要約（オペレーター支援）を1チームで試験導入', en: 'Pilot AI summarization with one team'},
+    {ph: 90, ja: '90日目の効果測定をもとに、経営と人員計画を話す', en: 'Discuss staffing plan with leadership based on day-90 results'},
+    {ph: 90, ja: '月次レビュー（MBR）と次の四半期の計画', en: 'Monthly review and next-quarter plan'},
+    {ph: 30, ja: 'RTA担当を1名置き、アラートを出す運用を始める', en: 'Assign one RTA owner and start sending alerts'},
+    {ph: 30, ja: '勤怠・残業のデータを確認する', en: 'Check attendance and overtime data'},
+    {ph: 60, ja: 'オペレーターの要件（言語レベルなど）を満たしているか確認し、配置を見直す', en: 'Check agents meet role requirements (e.g. language level) and re-place'},
+    {ph: 60, ja: 'バディ制度を始める', en: 'Start the buddy system'}
+  ],
+  site: ['席の配置と動線', 'SVの席と動き', '待ち呼の表示', '朝会', 'エスカレーションの流れ', 'ナレッジの探し方', '後処理のやり方', '休憩の回し方', '本人確認にかかる時間', '他部署への確認の待ち時間', '保留の理由'],
+  itv: ['いちばん時間がかかる問い合わせは何か', 'どこで詰まるか', '困ったとき誰に聞くか', 'ナレッジは使えるか', '研修で足りなかったことは', '評価に納得しているか', '辞めたいと思うのはどんなときか', '1日で一番つらい時間帯は', 'お客さまによく言われる不満は', '一つだけ変えられるなら何を変えるか', 'お客さまに二度電話させてしまうのはどんなときか'],
+  data: ['30分ごとの呼量とSL', '曜日別の呼量', '担当者別のAHT・FCR・QA', '勤続別の成績', '問い合わせ理由の上位', '再入電', '欠勤と離職', 'シフトと実績の差', '用件別のAHTと件数', '保留時間', '他部署への転送件数'],
+  plays: [
+    'データ（AHT・習熟度・CRM）で課題を絞り込んでから手を打つ',
+    'リアルタイム管理：RTA担当を1名置き、アラートを徹底する',
+    'TQのやり方をBQに展開する（隣席・通話ライブラリ）',
+    '需要に合わせたシフトの形',
+    '研修の見直し：ライブコールをリアルタイムで聞かせる',
+    'バディ制度でSMEと新人のレベルをそろえる',
+    'QA評価シートの見直しと、すばやいフィードバック（監査後24時間以内、遅くとも48時間以内）',
+    '1on1で離職の原因を洗い出す',
+    'CRMデータで原因を特定してSOPを直し、部署間の連携を強める',
+    'ボトルネックの解消と、お客さま（クライアント）向けセミナー',
+    '講義ごとの確認テストを置き、合格してから現場に出す',
+    '画面操作の練習を研修の中心に入れる（新人がいちばん時間を取られる）',
+    'SMEの席を人数計算に入れ、新人の質問はチャットの窓口にまとめる',
+    'ナレッジの整備', 'エスカレーション基準の明確化', 'SME比率のルール', '再入電の理由の集計', '朝会とKPIの見える化', '新人の卒業基準（修了グリッド）', 'その場で決められる権限（返品・返金など）', '影響の大きい用件に絞った集中研修'],
+  pits: [
+    'AHTだけを下げる目標。短すぎるAHT（5分以下など）も問題で、目標の±10%の帯で見る',
+    'コールバック予約でCSATが下がった（お客さまは話したいときに電話してくる）。勧めるときは必ずこの点を伝える',
+    'オペレーターの要件（言語レベルなど）を管理しないまま配置する',
+    '残業・勤怠のデータを見ない（残業の不正を見逃す）',
+    'SMEのサポート待ちを見込まずに人数を組む（人手不足の日にAHTが異常に延びる）',
+    '研修時間を増やすだけ', '顧客評価と関係ないQA', '新人の一斉大量投入', 'SVが現場対応に追われたままの改善計画', '説明義務を守るためにスクリプトを長くしすぎてAHTが延びる',
+    '言語力だけで人選し、応対の適性を見ない', 'QAの認定が遅れ、新人へのコーチングが不足する', '新拠点のトレーナーが未認定で、既存拠点に依存する', '機械翻訳の教材をそのまま使う'],
+  cases: [
+    {id: 'c1', seg: '外資EC・電話・日本80席＋マレーシア80席', per: '6か月',
+      iss: 'サービスレベル未達、CSAT 50点台、業務の要件を満たせないオペレーターが多い、残業の不正、リアルタイム管理がない、実地の研修がない、リーダーがCRMの数字を読めない',
+      act: 'AHTと習熟度のデータで課題を絞る／TQのやり方をBQへ展開／体制の見直し（L1を必須に）／残業の不正をデータで見つけて説明を求め、悪質な人は退職／RTA担当を1名置きアラートを徹底／研修を作り直し、ライブコールを聞かせる／リーダーに数字を見る習慣をつける',
+      kpi: 'SL 65%→95%、CSAT 55→83、残業 月90時間→5時間'},
+    {id: 'c2', seg: '外資EC・電話・日本＋マレーシア160席', per: '6か月',
+      iss: '離職が多い、AHTが長い、QAのやり方が悪い、SMEのレベルがばらばら',
+      act: '1on1で離職の原因を洗い出す／リアルタイム管理の徹底／QAの現状を評価し評価シートを作り直す／バディ制度',
+      kpi: 'AHTを約10分にそろえた（5分以下の短すぎる人も、13分以上の長すぎる人も10分へ）、CSAT 55%→83%'},
+    {id: 'c3', seg: 'SaaS・メール／チャット／電話・70席', per: '4か月',
+      iss: 'エラー率40%、各プロセスに時間がかかりすぎる、クライアント教育ができていない',
+      act: 'CRMデータで原因を特定しSOPを修正、部署間の連携を強化／ボトルネックを見つけて解消／クライアント向けセミナーを導入',
+      kpi: 'エラー率 40%→13%'}
+  ],
+  train: {
+    exp: '外資ECで新人研修を設計・実施（1回30名、2週間、毎月）',
+    worked: ['ライブコールをリアルタイムで聞かせる', 'バディ制度（経験者と新人を組ませる）'],
+    stumble: ['画面の操作に慣れず、1件に時間がかかる', 'SMEのサポート待ち。人手が足りない日はAHTが異常に長くなる'],
+    mat: ['本社のeラーニングモジュール（メイン）', 'トレーナーが作った補助ツール', '講義ごとの確認テスト（合格しないと現場に出られない）']
+  },
+  meet: [
+    {n: '朝会（15分）', d: '前日の数字、今日のピークと配置、注意点を1つ'},
+    {n: 'WBR（週次・30分以内）', d: 'KPIの前週比、未達の原因と対策、次週の予測'},
+    {n: 'MBR（月次）', d: '目標との差、打ち手の進み具合と効果、課題とリスク。クライアントの部長も参加'},
+    {n: 'QBR（四半期）', d: '成果のまとめ、投資対効果、次の四半期の計画。役員向けにAI導入の判断材料と人員計画'}
+  ],
+  grid: [
+    {n: 'OJT 1週目', hrs: 4, cnt: 50, gap: 10},
+    {n: 'OJT 2週目', hrs: 4, cnt: 50, gap: 7},
+    {n: '修了判定', hrs: 6, cnt: 75, gap: 7},
+    {n: '延長', hrs: 6, cnt: 75, gap: 7}
+  ],
+  rta: {queuePct: [20, 50], wait: [60, 120], slDrop: [5, 10], fcErr: [10, 20], staffGap: [5, 10], acw: [1.5, 2]},
+  rtaActs: ['研修・ミーティング・事務作業を止めて応答に戻す', '休憩の時間をずらす（法定の休憩は必ず取らせる）', '他のスキルの担当者を応援に回す', 'メールや書類発送など急がない業務を後回しにする', '音声ガイダンスで混雑を案内し、コールバック予約へ誘導する', '残業の打診（36協定の上限を確認してから）'],
+  rtaIdle: ['新人のロールプレイ', 'TQの通話を聞く時間', 'コーチング・ナレッジ更新', 'メール処理・書類作業', '早退の希望を取る']
+};
+
+/* Automation levers (hearing sheet C-3). dfl = deflection % of that reason's volume [cons, base, aggr]; cut = AHT cut %. Costs are placeholders (仮). */
+const LEVERS = {
+  none: {ja: 'なし（人が対応）', en: 'None (human)', dfl: [0, 0, 0], cut: [0, 0, 0], init: 0, mon: 0},
+  faq: {ja: 'FAQ・ヘルプページ改善', en: 'FAQ / help pages', dfl: [5, 10, 15], cut: [0, 0, 0], init: 1500000, mon: 50000},
+  notify: {ja: '状況の先回り通知', en: 'Proactive notifications', dfl: [20, 35, 50], cut: [0, 0, 0], init: 3000000, mon: 200000},
+  ivr: {ja: 'IVRのセルフ手続き', en: 'IVR self-service', dfl: [20, 30, 40], cut: [0, 0, 0], init: 8000000, mon: 400000},
+  bot: {ja: 'シナリオ型チャットボット', en: 'Scripted chatbot', dfl: [20, 25, 30], cut: [0, 0, 0], init: 5000000, mon: 300000},
+  genai: {ja: '生成AIの一次受付', en: 'GenAI front door', dfl: [15, 25, 40], cut: [0, 0, 0], init: 3000000, mon: 400000, src: 'market'},
+  assist: {ja: 'オペレーター支援（要約・回答候補）', en: 'Agent assist (summaries, answers)', dfl: [0, 0, 0], cut: [10, 15, 20], init: 5000000, mon: 600000},
+  callback: {ja: 'コールバック予約', en: 'Callback booking', dfl: [0, 0, 0], cut: [0, 0, 0], init: 1000000, mon: 50000}
+};
+/* Basis of the in-house cost defaults (market, researched 2026-12-24). Shown in the ROI basis card and the outsourcing screen. */
+const COST_BASIS = {
+  fte: {v: 300000, ja: '時給1,580円×月160時間＝25.3万円に、会社負担の社会保険料など約16%を足して約29万円→30万円。派遣が中心なら、派遣料金（時給1,800円÷(1−平均マージン率30.4%)×160時間）で約41万円', en: 'JPY 1,580/h × 160 h = 253k plus ~16% employer social insurance ≈ 293k → 300k. For mostly dispatched staff, the agency rate (1,800 ÷ (1 − 30.4% avg margin) × 160 h) ≈ 410k'},
+  svr: {v: 10, ja: '日本コールセンター協会（CCAJ）の調査ではSV1人あたり平均8.83人。一般には10〜20人', en: 'CCAJ survey: 8.83 agents per SV on average; 10–20 is common'},
+  svc: {v: 400000, ja: 'SVの平均年収414万円÷12に社会保険料など約16%で約40万円', en: 'Average SV salary JPY 4.14M ÷ 12 plus ~16% ≈ 400k'},
+  fac: {v: 40000, ja: '都心の大型オフィスの平均募集賃料 約3.4万円/坪×1席約1坪＋コールセンターシステム 約7,000円（中央値）', en: 'Central Tokyo average asking rent ~34k/tsubo × ~1 tsubo per seat + contact-center system ~7k (median)'},
+  genai: {ja: '自己解決で完全に解決する問い合わせは全体の14%、「とても簡単」なものでも36%（Gartner、2024年）。生成AIの先行事例は対象を絞ったチャットで6〜7割。電話中心のセンターでは、生成AIに回す定型の用件の25%を標準（保守15%、積極40%）とした。費用は生成AI型チャットボットの月額30万円以上を踏まえ、初期300万円・月40万円', en: 'Only 14% of issues fully resolve in self-service; 36% of very simple ones (Gartner, 2024). Leading GenAI chat cases reach 60–70% on narrow scopes. For phone-heavy centers: 25% of the routed routine contacts (15% / 40%). Cost: GenAI chatbots run JPY 300k+/month → 3M initial, 400k/month'}
+};
+/* Alex's own experience (interview 2026-12-22, EC and SaaS/IT). Effect given as one number: low/high set at ±5 points. */
+const ALEX_LEVER = {
+  faq: {dfl: [15, 20, 25], init: 1500000, mon: 150000, src: 'alex'},
+  notify: {dfl: [10, 15, 20], init: 1500000, mon: 150000, src: 'alex'},
+  ivr: {src: 'alex'},
+  bot: {dfl: [25, 30, 35], init: 3000000, mon: 150000, src: 'alex'},
+  assist: {cut: [5, 10, 15], init: 3000000, mon: 300000, src: 'alex'}
+};
+
+/* Centers run mostly on dispatched/contract staff: attrition threshold (hearing sheet A-2) */
+const TH_TEMP = {attr: {dir: 'lo', good: 30, warn: 45}};
+/* Bring a stored playbook up to date: defaults for new keys + one-time merges of interview answers */
+const PB_OLD = {plays: ['需要に合わせたシフトの形', 'リアルタイム管理', 'TQの型をBQへ展開（隣席・バディ・通話ライブラリ）', 'QAの24時間以内のフィードバック', 'ナレッジの整備', 'エスカレーション基準の明確化', 'SME比率のルール', '再入電の理由の集計', '朝会とKPIの見える化', '新人の卒業基準（修了グリッド）', 'その場で決められる権限（返品・返金など）', '影響の大きい用件に絞った集中研修'], pits: ['コールバック予約でCSATが下がった（お客さまは話したいときに電話してくる）。勧めるときは必ずこの点を伝える', 'AHTだけを下げる目標', '研修時間を増やすだけ', '顧客評価と関係ないQA', '新人の一斉大量投入', 'SVが現場対応に追われたままの改善計画', '説明義務を守るためにスクリプトを長くしすぎてAHTが延びる', '言語力だけで人選し、応対の適性を見ない', 'QAの認定が遅れ、新人へのコーチングが不足する', '新拠点のトレーナーが未認定で、既存拠点に依存する', '機械翻訳の教材をそのまま使う']};
+function fixPB(pb) {
+  pb = Object.assign(clone(PB_DEFAULT), pb || {}); pb.th = Object.assign(clone(PB_DEFAULT.th), pb.th || {}); pb.rta = Object.assign(clone(PB_DEFAULT.rta), pb.rta || {});
+  pb.mig = pb.mig || [];
+  if (!pb.mig.includes('cb-csat')) { pb.pits = pb.pits || []; if (!pb.pits.some(x => /コールバック予約/.test(x))) pb.pits.unshift(PB_DEFAULT.pits[1]); pb.mig.push('cb-csat'); }
+  if (!pb.mig.includes('iv-p234')) {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), addMissing = (cur, dfl) => { const miss = dfl.filter(x => !cur.includes(x)); return [...miss, ...cur]; };
+    for (const k of ['plays', 'pits']) { const cur = pb[k] || []; pb[k] = same(cur, PB_OLD[k]) || same(cur.filter(x => !/コールバック予約/.test(x)), PB_OLD[k].filter(x => !/コールバック予約/.test(x))) ? clone(PB_DEFAULT[k]) : addMissing(cur, PB_DEFAULT[k].slice(0, k === 'plays' ? 13 : 5)); }
+    pb.rmap = pb.rmap || []; PB_DEFAULT.rmap.forEach(r => { if (!pb.rmap.some(x => x.ja === r.ja)) { pb.rmap.push(clone(r)); } });
+    PB_DEFAULT.principles.forEach(x => { if (!pb.principles.includes(x) && /AHTは短いほど良いのではない/.test(x)) pb.principles.push(x); });
+    pb.cases = pb.cases && pb.cases.length ? pb.cases : clone(PB_DEFAULT.cases); pb.train = pb.train || clone(PB_DEFAULT.train);
+    pb.mig.push('iv-p234');
+  }
+  return pb;
+}
+
+/* Industry templates: reasons, threshold overrides, default targets */
+const TPL = {
+  ins: {ja: '保険', en: 'Insurance',
+    th: {aht: {dir: 'rel', good: 10, warn: 25, plus: true}, tr: {dir: 'lo', good: 8, warn: 15}},
+    lever: {genai: {dfl: [10, 15, 20]}},
+    tgt: {sl: 80, aban: 3, aht: 8, fcr: 80, rcr: 10, tr: 8, csat: 85, occ: 85, adh: 90, abs: 5, attr: 30, ret90: 85, sme: 5},
+    reasons: [
+      ['給付金・保険金の請求', 25, 15, false, 'assist'], ['契約内容の確認', 15, 11, false, 'assist'], ['住所・名義などの変更', 14, 10, false, 'ivr'],
+      ['保険料の支払い', 8, 9, false, 'ivr'], ['解約・減額', 7, 14, false, 'none'], ['書類の再送・届かない（状況確認を含む）', 20, 8, true, 'notify'],
+      ['見直しの相談', 5, 16, false, 'none'], ['苦情', 6, 17, false, 'none']],
+    note: '保険は誤案内のリスクが高い。最初の6か月は生成AIの自動完結を10〜20%で見込み、お客さまに直接答えるのは定型の手続き案内に限る。'},
+  ec: {ja: 'EC・通販', en: 'E-commerce', th: {}, lever: ALEX_LEVER,
+    tgt: {sl: 80, aban: 3, aht: 6, fcr: 80, rcr: 10, tr: 5, csat: 85, occ: 85, adh: 90, abs: 5, attr: 25, ret90: 85, sme: 5},
+    reasons: [
+      ['配送・状況確認', 30, 5, true, 'notify'], ['注文の変更・キャンセル', 15, 6, false, 'bot'], ['返品・返金', 18, 7, false, 'genai'],
+      ['商品の使い方・仕様', 10, 7, false, 'faq'], ['支払い・請求', 10, 6, false, 'ivr'], ['不具合・初期不良', 10, 9, false, 'assist'], ['苦情', 7, 12, false, 'none']]},
+  saas: {ja: 'SaaS・IT', en: 'SaaS / IT', th: {}, lever: ALEX_LEVER,
+    tgt: {sl: 80, aban: 3, aht: 12, fcr: 75, rcr: 12, tr: 10, csat: 85, occ: 85, adh: 90, abs: 5, attr: 25, ret90: 85, sme: 5},
+    reasons: [
+      ['ログイン・アカウント', 20, 8, false, 'genai'], ['使い方', 25, 12, false, 'genai'], ['不具合・障害', 20, 18, false, 'assist'],
+      ['請求・契約', 12, 9, false, 'bot'], ['設定・連携', 15, 16, false, 'assist'], ['解約', 8, 12, false, 'none']]},
+  gen: {ja: '汎用', en: 'General', th: {},
+    tgt: {sl: 80, aban: 3, aht: 8, fcr: 80, rcr: 10, tr: 5, csat: 85, occ: 85, adh: 90, abs: 5, attr: 25, ret90: 85, sme: 5},
+    reasons: [['状況確認', 20, 6, true, 'notify'], ['手続き・変更', 25, 8, false, 'ivr'], ['問い合わせ・相談', 30, 10, false, 'assist'], ['不具合・苦情', 15, 13, false, 'none'], ['その他', 10, 8, false, 'none']]}
+};
+const leverOf = (key, c) => { const b = LEVERS[key] || LEVERS.none, o = (TPL[c?.industry]?.lever || {})[key]; return Object.assign({}, b, o || {}); };
+
+const DEMO_SHIFTS = `name,date,start,end,break_min
+佐藤,2027-01-04,09:00,18:00,60
+佐藤,2027-01-05,09:00,18:00,60
+佐藤,2027-01-06,09:00,20:30,60
+佐藤,2027-01-07,09:00,18:00,60
+佐藤,2027-01-08,09:00,18:00,60
+佐藤,2027-01-09,09:00,18:00,60
+佐藤,2027-01-10,09:00,18:00,60
+佐藤,2027-01-11,09:00,18:00,60
+鈴木,2027-01-04,10:00,17:30,30
+鈴木,2027-01-05,13:00,22:00,60
+鈴木,2027-01-06,08:00,17:00,60
+鈴木,2027-01-08,09:00,18:00,60
+高橋,2027-01-04,09:00,15:30,0
+高橋,2027-01-05,09:00,18:00,45
+高橋,2027-01-06,09:00,18:00,60`;
+
+function blankCase(ind = 'gen') {
+  const T = TPL[ind] || TPL.gen;
+  return {
+    id: uid(), name: '', industry: ind, demo: false, created: Date.now(), updated: Date.now(), start: today(),
+    seats: null, hc: null, hours: '9:00-18:00', temp: false,
+    kpi: {base: {}, cur: {}, tgt: clone(T.tgt)},
+    vol: {month: null, agents: null, days: 21, shrink: 30, occT: 85, hpf: 160, fte: 300000, slSec: 20},
+    rmap: {}, notes: '', itv: '',
+    reasons: {scn: 1, rows: T.reasons.map(r => ({n: r[0], sh: r[1], aht: r[2], fd: r[3], lv: r[4], dfl: null, cut: null})), inv: {}},
+    rta: {cur: {slot: '10:30', fc: null, act: null, plan: null, login: null, avail: null, q: null, wait: null, slI: null, acw: null}, log: []},
+    ppl: {tab: 'train', grid: clone(PB_DEFAULT.grid), batches: [], why: [], cost: {hc: null, attr: null, rec: 400000, wk: 2, wage: 1580, trn: 30, trnRate: 3000, ramp: 3, loss: 35, vac: 50000}, shifts: '', vari: false, mlim: 45},
+    bpo: {ft: null, fte: 300000, svr: 10, svc: 400000, fac: 40000, seats: null, hr: 2200, hrs: 160, seat: 350000, cpc: 400, vol: null, mgmt: 0, init: 2000000, part: 15,
+      sla: {}, vend: [{n: 'A社', s: [3, 3, 3, 3, 3]}, {n: 'B社', s: [3, 3, 3, 3, 3]}, {n: 'C社', s: [3, 3, 3, 3, 3]}]},
+    imp: {metric: 'sl', start: 8, win: 8, data: {}},
+    rep: {type: 'qbr', period: '', org: '', hi: '', lo: '', plan: '', eng: '', risks: '', exec: ''},
+    pm: {tasks: [], roles: [], raci: {}},
+    sum: {}
+  };
+}
+
+function demoCase() {
+  const c = blankCase('ins');
+  Object.assign(c, {name: 'X生命保険（架空）', demo: true, seats: 60, hc: 75, hours: '9:00-18:00', temp: true});
+  const d = new Date(); d.setDate(d.getDate() - 38); c.start = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  c.kpi.base = {sl: 48, aban: 16, aht: 11.8, fcr: 62, rcr: 24, tr: 14, csat: 66, occ: 92, adh: 78, abs: 9, attr: 52, ret90: 64, sme: 12, tqbq: 15, qacs: .22, hold: 140};
+  c.kpi.cur = {sl: 63, aban: 9.5, aht: 10.6, fcr: 67, rcr: 20, tr: 12, csat: 71, occ: 89, adh: 84, abs: 7.5, attr: 48, ret90: 70, sme: 9, tqbq: 12, qacs: .31, hold: 110};
+  c.vol = {month: 42000, agents: 68, days: 21, shrink: 30, occT: 85, hpf: 160, fte: 300000, slSec: 20};
+  c.rmap = {0: true, 1: true, 2: true, 3: true, 4: true, 6: true};
+  c.notes = 'センター長より：1年で人件費20%削減。AIの活用も含めて提案してほしい。社内に運営の経験者がいない。シフトはExcel、研修は商品資料の読み合わせが中心。';
+  c.itv = '【SV・Aさん】請求の電話は本人確認と書類の説明で15分を超えることが多い。査定部門に確認すると保留が長くなる。\n【オペレーター・Bさん】「書類が届かない」「いつ振り込まれるか」の電話が1日中ある。答えはシステムを見ればわかるが、画面の行き来が多い。\n【新人・Cさん】研修は資料の読み合わせだけで、いきなり電話に出た。お客さまが入院や家族の死亡の話をすると、どう返していいかわからない。\n【センター長】昼の12〜13時と月曜午前に電話がつながらないと苦情が来る。';
+  const rta = c.rta.cur; Object.assign(rta, {slot: '10:30', fc: 170, act: 205, plan: 52, login: 46, avail: 2, q: 24, wait: 185, slI: 41, acw: 5});
+  c.rta.log = [{t: '09:30', fc: 150, act: 158, login: 47, q: 6, slI: 72, lv: 'warn'}, {t: '10:00', fc: 165, act: 189, login: 46, q: 15, slI: 55, lv: 'bad'}];
+  c.ppl.batches = [{n: '第1期', hired: 12, active: 7, fpy: 4, spy: 2}, {n: '第2期', hired: 10, active: 6, fpy: 3, spy: 2}, {n: '第3期', hired: 14, active: 11, fpy: 8, spy: 2}, {n: '第4期', hired: 9, active: 8, fpy: 6, spy: 1}];
+  c.ppl.why = [{n: 'より良い機会', c: 6}, {n: '業務の難しさ', c: 5}, {n: 'お客さまの病気・死亡の話がつらい', c: 3}, {n: 'シフト・働き方', c: 2}, {n: '健康', c: 2}, {n: '家庭の事情', c: 1}];
+  Object.assign(c.ppl.cost, {hc: 68, attr: 52});
+  c.ppl.shifts = DEMO_SHIFTS;
+  Object.assign(c.bpo, {ft: 53, seats: 45, vol: 35700});
+  c.bpo.vend = [{n: 'A社（大手BPO）', s: [4, 4, 4, 3, 3]}, {n: 'B社（地方拠点）', s: [3, 3, 3, 5, 3]}, {n: 'C社（保険特化）', s: [5, 4, 4, 2, 4]}];
+  const wk = i => 'W' + String(i + 1).padStart(2, '0');
+  const sl = [47, 49, 46, 50, 48, 45, 51, 48, 55, 58, 61, 63, 66, 68, 71, 73], aht = [11.9, 11.7, 12.0, 11.8, 11.6, 11.9, 11.7, 11.8, 11.4, 11.1, 10.9, 10.6, 10.3, 10.1, 9.9, 9.6];
+  const slp = [48, 50, 47, 49, 47, 46, 50, 49, 60, 64, 67, 70, 72, 74, 76, 78], slc = [46, 48, 45, 50, 49, 44, 51, 47, 52, 54, 56, 57, 60, 62, 65, 67];
+  c.imp.data.sl = sl.map((v, i) => ({w: wk(i), v, p: slp[i], c: slc[i], note: i === 8 ? '新シフト開始' : ''}));
+  c.imp.data.aht = aht.map((v, i) => ({w: wk(i), v, note: i === 11 ? 'AI要約の試験導入（1チーム）' : ''}));
+  Object.assign(c.rep, {period: '開設4〜5か月目', org: 'センター長 1名\nSV 6名（1チーム約11名）\nオペレーター 68名（契約社員・派遣）\nAlex CX Advisory（改善支援・オンサイト週3日）',
+    risks: '・昼休み帯と月曜午前の人員不足（スプリットシフトで対応中）\n・新人の早期離職（研修の作り直しで対応）\n・査定部門への確認で保留が長い（確認窓口の一本化を交渉中）',
+    eng: '月1回のチーム表彰（計画外の欠勤が少ないチーム）を開始。つらい応対の後に相談できる「話せる時間」を週2回設定。'});
+  if (typeof pmDemo === 'function') pmDemo(c);
+  return c;
+}

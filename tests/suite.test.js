@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadSuite} from './helpers/loadSuite.js';
+const S = loadSuite(), run = code => S.eval ? S.eval(code) : null;
+import vm from 'node:vm';
+const ev = code => vm.runInContext(code, S);
+
+test('Erlang C matches a hand calculation (10 erlangs, 12 agents, 20 s, AHT 180 s)', () => {
+  assert.ok(Math.abs(ev('erlangSL(12, 10, 180, 20)') - 0.6402) < 0.001);
+  assert.equal(ev('erlangSL(10, 10, 180, 20)'), 0);
+});
+test('KPI thresholds follow the playbook, incl. two-sided AHT and temp-staff attrition', () => {
+  assert.equal(ev("judge('sl', 85)"), 'ok');
+  assert.equal(ev("judge('aban', 9)"), 'bad');
+  ev("var c0 = clone(C); c0.industry = 'ec'; c0.temp = false; c0.kpi.tgt.aht = 6;");
+  assert.equal(ev("judge('aht', 4.5, c0)"), 'bad');   // too short is flagged too
+  assert.equal(ev("judge('aht', 6.4, c0)"), 'ok');
+  assert.equal(ev("judge('attr', 28, c0)"), 'warn');
+  ev('c0.temp = true;');
+  assert.equal(ev("judge('attr', 28, c0)"), 'ok');
+});
+test('ROI follows the published formula', () => {
+  const r = ev(`(() => { const a = autoCalc(C), v = C.vol, f = v.hpf * (1 - v.shrink / 100) * (v.occT / 100);
+    return {fteB: a.fteB, hb: a.hb, f, gross: a.gross, net: a.net, mon: a.mon, init: a.init, roi3: a.roi3, gap: a.fteB - a.fteA, fte: v.fte}; })()`);
+  assert.ok(Math.abs(r.fteB - r.hb / r.f) < 1e-9);
+  assert.ok(Math.abs(r.gross - r.gap * r.fte) < 1e-6);
+  assert.ok(Math.abs(r.net - (r.gross - r.mon)) < 1e-6);
+  assert.ok(Math.abs(r.roi3 - (r.net * 36 - r.init) / r.init * 100) < 1e-9);
+});
+test('market defaults and migration of old placeholders', () => {
+  assert.equal(ev('blankCase("ec").vol.fte'), 300000);
+  assert.equal(ev('blankCase("ec").bpo.svr'), 10);
+  assert.equal(ev("(() => { const c = blankCase('ec'); c.vol.fte = 380000; Object.assign(c.bpo, {fte: 380000, svr: 12, svc: 550000}); normCase(c); return [c.vol.fte, c.bpo.fte, c.bpo.svr, c.bpo.svc].join(','); })()"), '300000,300000,10,400000');
+  assert.equal(ev("(() => { const c = blankCase('ec'); c.vol.fte = 350000; normCase(c); return c.vol.fte; })()"), 350000);
+  assert.deepEqual(ev("JSON.stringify(leverOf('genai', blankCase('saas')).dfl)"), '[15,25,40]');
+});
+test('playbook migration keeps user edits and adds interview items once', () => {
+  const r = ev("(() => { const pb = clone(PB_DEFAULT); pb.plays = ['自分の打ち手']; pb.mig = ['cb-csat']; const a = fixPB(pb); const b = fixPB(a); return {n: a.plays.length, kept: a.plays.includes('自分の打ち手'), stable: b.plays.length === a.plays.length, cases: a.cases.length}; })()");
+  assert.ok(r.kept); assert.ok(r.n > 1); assert.ok(r.stable); assert.equal(r.cases, 3);
+});
+test('task schedule: business days and dependencies', () => {
+  assert.equal(ev("bizAdd('2026-12-25', 1)"), '2026-12-28');
+  const ok = ev("(() => { const T = pmState().tasks; T[4].due = dAdd(T[4].due, 10); pmReschedule(); return T.every(t => { const d = T.find(x => x.id === t.dep); return !d || t.status === 'done' || t.start > d.due; }); })()");
+  assert.ok(ok);
+  assert.equal(ev("raciIssues().length >= 1"), true);
+});
+test('Salesforce CSV: personal-data columns are never read', () => {
+  const csv = '"通話開始日時","所有者","取引先名","電話番号","通話時間","保留時間","応答までの時間","通話種別"\n"2026/12/01 09:05","Sato Hanako","Yamada Taro","090-1111-2222","310","30","12","着信"\n"2026/12/01 09:20","Sato Hanako","Suzuki Ken","080-3333-4444","420","0","40","着信"\n';
+  const out = ev(`(() => { const rows = sfParse(${JSON.stringify(csv)}); const hi = sfHeaderIdx(rows); const head = rows[hi]; const type = sfGuessType(head); const map = sfMap(head, type); const {recs} = sfRecords(rows, hi, map, type, 'ymd', 'salt'); const agg = sfAggregate(recs, type, 20); return JSON.stringify({recs, agg, n: recs.length}); })()`);
+  assert.ok(!/Yamada|Suzuki|090-|080-/.test(out), 'customer names and phone numbers must not appear');
+  assert.ok(!/Sato Hanako/.test(out), 'agent names are replaced with pseudonyms');
+  assert.equal(JSON.parse(out).n, 2);
+});
+test('search normalises katakana and finds aliases', () => {
+  assert.equal(ev("snorm('シフト')"), ev("snorm('しふと')"));
+  assert.equal(ev("snorm('ＲＯＩ')"), 'roi');
+});
+test('terms and disclaimers are in place', () => {
+  assert.equal(ev('TERMS_VER'), '1.1');
+  assert.match(ev("disclText('calc')"), /保証/);
+  assert.match(ev("disclText('labor')"), /社会保険労務士/);
+});
