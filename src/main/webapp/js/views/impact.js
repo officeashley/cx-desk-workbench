@@ -1,6 +1,6 @@
 'use strict';
 /* Impact measurement: before/after with 2σ rule, pilot vs control (difference-in-differences) */
-const IMP_K = ['sl', 'aban', 'aht', 'fcr', 'rcr', 'csat', 'tr', 'occ', 'adh', 'abs', 'hold'];
+const IMP_K = ['sl', 'aban', 'aht', 'fcr', 'rcr', 'csat', 'tr', 'occ', 'adh', 'abs', 'hold', 'vprev', 'vtotal'];
 function impRows(c = C) { return c.imp.data[c.imp.metric] || (c.imp.data[c.imp.metric] = []); }
 function impCalc(c = C) {
   const rows = impRows(c); if (rows.length < 3) return null;

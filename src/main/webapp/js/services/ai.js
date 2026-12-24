@@ -39,6 +39,7 @@ function ctxCase(c = C, aggOnly = true) {
   try { const e = rtaEval(c); out.push(`# 当日運用（${c.rta.cur.slot}）\n総合判定 ${JL[e.lv][0]} / ` + e.items.map(i => `${i.ja}${JL[i.lv][0]}`).join('、')); } catch (e) {}
   try { const f = c.sfdc?.last?.sum; if (f) out.push(`# Salesforceから取り込んだ実績（${f.from}〜${f.to}、${f.rows}件、集計値のみ）\n月換算件数 ${fx(f.month)} / SL ${pc(f.sl ?? NaN)}（${f.slSec}秒） / 放棄率 ${pc(f.aban ?? NaN)} / AHT ${fx(f.aht ?? NaN, 1)}分 / ASA ${fx(f.asa ?? NaN, 0)}秒 / FCR ${pc(f.fcr ?? NaN)} / 転送率 ${pc(f.tr ?? NaN)} / CSAT ${pc(f.csat ?? NaN)}\n週次: ` + (c.sfdc.last.weekly || []).slice(-8).map(w => `${w.w} 件数${w.n} SL${w.sl ?? '-'} AHT${w.aht ?? '-'}`).join(' / ')); } catch (e) {}
   ['wb', 'navi', 'wfm', 'trn', 'scr'].forEach(t => { const s = c.sum?.[t]; if (s && s.data) out.push(`# ${({wb: '診断ワークベンチ', navi: 'センター課題ナビ', wfm: 'WFMプランナー', trn: 'トレーニングツール', scr: 'トークスクリプト'})[t]}の結果\n` + JSON.stringify(s.data).slice(0, 1500)); });
+  try { if (typeof vocCtx === 'function') { const t = vocCtx(c); if (t) out.push(t); } } catch (e) {}
   if (!aggOnly) { if (c.notes) out.push('# メモ\n' + c.notes.slice(0, 1500)); if (c.itv) out.push('# 聞き取り・現場メモ\n' + c.itv.slice(0, 3000)); }
   if (typeof pmCtx === 'function') { const t = pmCtx(c); if (t) out.push(t); }
   return out.join('\n\n');

@@ -81,7 +81,7 @@ function judge(k, v, c = C) {
 }
 const JL = {ok: ['良い', 'Good'], warn: ['注意', 'Watch'], bad: ['危険', 'At risk'], na: ['—', '—']};
 const chip = lv => `<span class="chip ${lv}">${L(...JL[lv])}</span>`;
-const kdef = k => KPI_DEF.find(d => d.k === k) || {k, ja: k, en: k, u: ''};
+const kdef = k => KPI_DEF.find(d => d.k === k) || (typeof VOC_KDEF !== 'undefined' && VOC_KDEF.find(d => d.k === k)) || {k, ja: k, en: k, u: ''};
 const kname = k => { const d = kdef(k); return L(d.ja, d.en); };
 const kval = (k, v) => { const d = kdef(k); if (!isFinite(v)) return '–'; return fx(v, d.d ?? (d.u === '%' ? 1 : 1)) + (d.u ? (d.u === '%' ? '%' : ' ' + L(d.u, d.ue || d.u)) : ''); };
 
@@ -107,7 +107,7 @@ function lineChart(id, labels, series, opts = {}) {
     const W = svg.clientWidth || 600, H = opts.h || 240, P = {l: 44, r: 12, t: 12, b: 28};
     const ys = series.flatMap(s => s.pts).filter(v => isFinite(v)); if (opts.band) ys.push(...opts.band);
     if (!ys.length) { svg.innerHTML = ''; return; }
-    let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad;
+    let lo = Math.min(...ys), hi = Math.max(...ys); const pad = (hi - lo) * .12 || 1; lo -= pad; hi += pad; if (opts.min != null && lo < opts.min) lo = opts.min;
     const n = labels.length, X = i => P.l + (n <= 1 ? 0 : i * (W - P.l - P.r) / (n - 1)), Y = v => P.t + (hi - v) * (H - P.t - P.b) / (hi - lo);
     let g = '';
     for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = Y(v); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="#232b37"/><text x="${P.l - 6}" y="${y + 4}" text-anchor="end">${esc((opts.yfmt || (x => fx(x, 1)))(v))}</text>`; }
@@ -158,7 +158,7 @@ const optL = arr => arr.map(([v, ja, en]) => [v, L(ja, en)]);
 function reg(m) { MODS[m.id] = m; ORDER.push(m.id); }
 const NAV = [
   ['', [['home', '◎']]],
-  ['データ|Data', [['import', '⇪']]],
+  ['データ|Data', [['import', '⇪'], ['voc', '❝']]],
   ['診断・設計|Diagnose & design', [['diagnose', '⌕'], ['design', '◇'], ['staffing', '▦'], ['training', '✎'], ['scripts', '☏']]],
   ['打ち手|Levers', [['automation', '⚙'], ['bpo', '⇄']]],
   ['運用|Operations', [['rta', '◷'], ['people', '☺']]],

@@ -2,7 +2,7 @@
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const W = new URL('../../src/main/webapp/js/', import.meta.url);
-const FILES = ['controllers/core.js', 'models/data.js', 'models/store.js', 'services/ops.js', 'services/ai.js', 'services/embed.js', 'views/home.js', 'views/reasons.js', 'views/rta.js', 'views/people.js', 'views/bpo.js', 'views/impact.js', 'services/sfdc.js', 'views/pm.js', 'views/report.js', 'views/playbook.js', 'services/search.js'];
+const FILES = ['controllers/core.js', 'models/data.js', 'models/store.js', 'services/ops.js', 'services/ai.js', 'services/embed.js', 'views/home.js', 'views/reasons.js', 'views/rta.js', 'views/people.js', 'views/bpo.js', 'views/impact.js', 'services/sfdc.js', 'views/voc.js', 'views/pm.js', 'views/report.js', 'views/playbook.js', 'services/search.js'];
 export function loadSuite() {
   const store = new Map(), noop = () => {};
   const el = () => ({style: {}, classList: {add: noop, remove: noop, toggle: noop}, setAttribute: noop, appendChild: noop, addEventListener: noop, querySelectorAll: () => [], querySelector: () => null, innerHTML: '', textContent: ''});

@@ -1,7 +1,8 @@
 'use strict';
 /* Terms & disclaimers, and maintenance (version, self-check, error log, bug report, restore points, support desk) */
-const APP_VER = '2.0.2', DATA_VER = 3, TERMS_VER = '1.1';
+const APP_VER = '2.1.0', DATA_VER = 3, TERMS_VER = '1.2';
 const CHANGELOG = [
+  ['2.1.0', '2026-12-24', 'VOC分析を追加。Salesforceのケースの件名・説明を伏せ字にしてから、用件・不満の種類・防げた問い合わせかを分類し、呼量削減・ROI、タスク、FAQ・スクリプト・研修、QBR、効果測定につなぐ。AIの分類は無料枠の上限に当たると待って続ける。利用規約の第6条（データの取り扱い）を更新。', 'Added VOC analysis: Salesforce case subjects and descriptions are masked, then classified by reason, pain point and preventability, feeding Deflection & ROI, Tasks, FAQ/script/training, the QBR and Impact. AI classification waits and continues on free-tier rate limits. Terms §6 (data) updated.'],
   ['2.0.2', '2026-12-24', 'AIのアクセスコードを、AIパネルの中でそのまま入力できるようにした（違うときはその場で知らせる）。', 'The AI access code can be entered right in the AI panel (with a clear message when it is wrong).'],
   ['2.0.1', '2026-12-24', 'AIの接続先にGroq（無料枠）を選べるようにした。長いロールプレイ、無料枠の上限、AIの返答の読み取りに対応。ツール内の案内文をVercel版に合わせた。', 'AI can use Groq (free tier). Handles long role-plays, free-tier limits and AI JSON replies; tool notes updated for the Vercel build.'],
   ['2.0.0', '2026-12-24', 'GitHub／Vercel版。claude.aiの外で動くように、AIはVercelの関数経由、クラウド保存はSupabase（任意）、5つのツールは同じサイトのページに。検索ボックスを追加', 'GitHub / Vercel edition: AI via a Vercel Function, optional Supabase cloud save, the five tools served on the same site; search box'],
@@ -22,6 +23,7 @@ const DISCL = {
   calc: ['この数値は、入力値と一般的な前提にもとづく試算です。結果を保証するものではありません。', 'These figures are estimates from your inputs and general assumptions; results are not guaranteed.', 3],
   labor: ['このチェックは、労働基準法などの一般的な基準にもとづく参考情報で、法律上の助言ではありません。36協定、変形労働時間制の定め、就業規則で判断は変わります。個別の判断は社会保険労務士・弁護士に確認してください。', 'This check is general reference information, not legal advice. Your labor agreement, flexible-hours rules and work rules change the answer; confirm with a licensed labor and social security attorney or a lawyer.', 4],
   ai: ['AIの回答は下書きです。誤りを含むことがあるので、確認してから使ってください。', 'AI answers are drafts and can be wrong; check before you use them.', 5],
+  voc: ['件名・説明の個人情報は自動で伏せ字にしますが、完全ではありません。個人情報が多い列は書き出す前に外してください。保存するのは集計と、伏せ字にした短い例文だけです。', 'Personal data in subjects and descriptions is masked automatically, but not perfectly. Remove columns heavy with personal data before exporting. Only aggregates and short masked excerpts are saved.', 6],
   stat: ['「効果あり」の判定は統計的な目安です。季節性や他の施策の影響を受けることがあります。', 'The “effective” verdict is a statistical guide; seasonality and other changes can affect it.', 3]
 };
 const discl = k => { const d = DISCL[k]; return `<p class="note discl">${esc(L(d[0], d[1]))} <a href="#legal">${L('利用規約 第' + d[2] + '条', 'Terms §' + d[2])}</a></p>`; };
@@ -36,7 +38,7 @@ function termsArticles() {
     ['Estimates and verdicts', 'ROI, required headcount, outsourcing cost, impact verdicts and similar figures are estimates based on inputs and general assumptions. They do not guarantee results. Business and contract decisions are the User’s responsibility.'],
     ['Legal information', 'Labor checks on shifts and any other legal information are general reference information, not legal advice. Confirm individual cases with a licensed labor and social security attorney (sharoushi) or a lawyer.'],
     ['AI output', 'Answers from the AI copilot are drafts and may contain errors. The User checks them before use.'],
-    ['Data', '1. Do not enter personal data (names, phone numbers, addresses) or call content. The Salesforce import does not read personal-data columns, replaces agents with pseudonymous IDs and saves aggregates only.<br>2. Data is stored on the User’s device and, only when the User signs in, in the User’s private cloud storage (Supabase). When AI features are used, aggregates and inputs are sent to the AI through the Provider’s server.<br>3. Delete cases when an engagement ends. Data the Provider receives is handled under the Provider’s rules for not handling personal data.'],
+    ['Data', '1. Do not enter personal data (names, phone numbers, addresses) or call content. The Salesforce import does not read personal-data columns, replaces agents with pseudonymous IDs and saves aggregates only. VOC analysis masks personal data in case subjects and descriptions before classifying them and saves only aggregates and short masked excerpts. Masking is not perfect, so remove columns heavy with personal data before importing.<br>2. Data is stored on the User’s device and, only when the User signs in, in the User’s private cloud storage (Supabase). When AI features are used, aggregates and inputs are sent to the AI through the Provider’s server.<br>3. Delete cases when an engagement ends. Data the Provider receives is handled under the Provider’s rules for not handling personal data.'],
     ['Confidentiality', 'Neither party discloses the other’s confidential information learned through the Tool to third parties without consent.'],
     ['Intellectual property', 'Rights in the Tool, playbook, thresholds and templates belong to the Provider. Rights in data entered by the User belong to the User.'],
     ['Prohibited acts', 'Breaking laws, infringing others’ rights, copying, redistributing or reselling the Tool, unauthorized access, and interfering with its operation.'],
@@ -51,7 +53,7 @@ function termsArticles() {
     ['試算・判定の性質', 'ROI、必要人数、委託費用、効果の判定などの数値は、入力値と一般的な前提にもとづく試算であり、結果の実現を保証するものではありません。経営や契約の判断は、利用者の責任で行ってください。'],
     ['法令に関する表示', 'シフトの労務チェックなど、法令に関わる表示は一般的な基準にもとづく参考情報で、法律上の助言ではありません。個別の判断は、社会保険労務士・弁護士などの専門家に確認してください。'],
     ['AIの出力', 'AIコパイロットの回答は下書きで、誤りを含むことがあります。利用者が内容を確認してから使ってください。'],
-    ['データの取り扱い', '1. 氏名・電話番号・住所などの個人情報や、お客さまの通話内容を入力しないでください。Salesforceの取り込みは、個人情報の列を読まず、担当者を仮のIDに置き換え、集計値だけを保存します。<br>2. 入力したデータは利用者の端末に保存し、利用者がログインした場合に限り、クラウド（Supabase）の利用者専用の保存領域にも保存します。AI機能を使うと、集計値と入力値が提供者のサーバーを通じてAIに送られます。<br>3. 案件が終わったら、利用者が案件を削除してください。提供者が受け取るデータは、提供者の「個人情報を扱わない運用ルール」に従って扱います。'],
+    ['データの取り扱い', '1. 氏名・電話番号・住所などの個人情報や、お客さまの通話内容を入力しないでください。Salesforceの取り込みは、個人情報の列を読まず、担当者を仮のIDに置き換え、集計値だけを保存します。VOC分析は、ケースの件名・説明の個人情報を自動で伏せ字にしてから分類に使い、集計と伏せ字にした短い例文だけを保存します。伏せ字は完全ではないため、個人情報が多い列は取り込む前に外してください。<br>2. 入力したデータは利用者の端末に保存し、利用者がログインした場合に限り、クラウド（Supabase）の利用者専用の保存領域にも保存します。AI機能を使うと、集計値と入力値が提供者のサーバーを通じてAIに送られます。<br>3. 案件が終わったら、利用者が案件を削除してください。提供者が受け取るデータは、提供者の「個人情報を扱わない運用ルール」に従って扱います。'],
     ['秘密保持', '提供者と利用者は、本ツールの利用を通じて知った相手の秘密情報を、相手の同意なく第三者に開示しません。'],
     ['知的財産', '本ツール、プレイブック、判定基準、テンプレートの権利は提供者に帰属します。利用者が入力したデータの権利は利用者に帰属します。'],
     ['禁止事項', '法令に違反する行為、他人の権利を侵害する行為、本ツールの複製・再配布・転売、不正なアクセス、本ツールの運営を妨げる行為を禁止します。'],

@@ -17,6 +17,7 @@ function repHTML() {
     ${sec(L('運用指標', 'Operational metrics'), kt)}
     ${sec(L('要員の見通し', 'Capacity outlook'), cap)}
     ${sec(L('効果測定', 'Impact'), imp)}
+    ${sec(L('顧客の声（VOC）', 'Voice of the customer (VOC)'), typeof vocRepHTML === 'function' ? vocRepHTML() : '')}
     ${sec(L('研修と定着', 'Training & retention'), trn)}
     ${sec(L('課題とリスク', 'Issues & risks'), risks)}
     ${sec(L('スケジュールとタスク', 'Schedule & tasks'), pmRepHTML())}

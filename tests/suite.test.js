@@ -56,7 +56,33 @@ test('search normalises katakana and finds aliases', () => {
   assert.equal(ev("snorm('ＲＯＩ')"), 'roi');
 });
 test('terms and disclaimers are in place', () => {
-  assert.equal(ev('TERMS_VER'), '1.1');
+  assert.equal(ev('TERMS_VER'), '1.2');
   assert.match(ev("disclText('calc')"), /保証/);
   assert.match(ev("disclText('labor')"), /社会保険労務士/);
+});
+test('VOC masking hides contact details and names', () => {
+  const m = t => ev(`vocMask(${JSON.stringify(t)})`);
+  assert.equal(m('山田花子様から、090-1234-5678に折り返し。taro@example.com'), '〇〇様から、［電話］に折り返し。［メール］');
+  assert.equal(m('〒100-0005 東京都千代田区丸の内1丁目2-3'), '［郵便番号］ ［住所］');
+  assert.equal(m('カード4111-1111-1111-1111、証券番号A1234567、生年月日1980年5月3日'), 'カード［カード］、証券番号［番号］、生年月日［日付］');
+  assert.equal(m('名義人：田中太郎 契約者名は高橋'), '名義人:［氏名］ 契約者名は［氏名］');
+  assert.equal(m('お客様の担当者様に連絡'), 'お客様の担当者様に連絡'); // common words stay
+});
+test('VOC classification: theme, preventable / self-service / needs an agent', () => {
+  assert.equal(ev("vocTheme('書類がまだ届かない。どうなっているのか')"), 'delay');
+  assert.equal(ev("vocTheme('何度も電話しているのに解決しない')"), 'repeat');
+  assert.equal(ev("vocTheme('担当者の態度が失礼だった')"), 'agent');
+  assert.equal(ev("vocClass('delay', null, '')"), 'prevent');
+  assert.equal(ev("vocClass('none', null, '住所変更の方法を教えて')"), 'self');
+  assert.equal(ev("vocClass('none', null, '解約したい')"), 'human');
+  assert.equal(ev("vocClass('none', {fd: true}, '再送してほしい')"), 'prevent');
+});
+test('VOC sample: aggregates keep no personal data and shares add up to 100', () => {
+  ev("render = () => {}; toast = () => {}; C = normCase(demoCase()); vocLoad(new TextEncoder().encode(vocSample()).buffer, 's.csv'); VOC.recs = vocRecords(); C.voc = vocAgg(VOC.recs);");
+  const saved = ev('JSON.stringify(C.voc)');
+  for (const p of ['090-', '@example', '山田', '佐藤一郎', '千代田', '株式会社サンプル']) assert.ok(!saved.includes(p), p);
+  assert.ok(ev('C.voc.n') > 300);
+  assert.equal(ev("Math.round(vocPlan().reduce((s, p) => s + p.sh, 0) * 10) / 10"), 100);
+  assert.ok(ev("C.voc.R.find(r => r.n.startsWith('書類の再送')).cls.prevent") > 0);
+  assert.equal(ev("kdef('vprev').u"), '件');
 });

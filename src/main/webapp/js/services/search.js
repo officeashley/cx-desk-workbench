@@ -4,6 +4,8 @@ let SIDX = null;
 const SKIND = {view: ['画面', 'Screen'], sec: ['見出し', 'Section'], fld: ['項目', 'Field'], tab: ['タブ', 'Tab'], task: ['タスク', 'Task'], pb: ['プレイブック', 'Playbook'], kpi: ['KPI', 'KPI'], case: ['案件', 'Case'], act: ['操作', 'Action']};
 /* words people type that are not printed on the screen as such */
 const SALIAS = [
+  ['VOC 顧客の声 お客さまの声 ケース 件名 不満 苦情 分類 FAQ voice of customer complaints', 'voc', {ja: 'VOC分析', en: 'VOC analysis'}],
+  ['防げた問い合わせ なくすべき 失敗需要 failure demand preventable', 'voc', {sel: '#vocC1', ja: '呼量削減・ROIに反映', en: 'Apply to Deflection & ROI'}],
   ['ROI 投資対効果 回収 費用対効果 根拠', 'automation', {sel: '#arWhy', ja: 'ROIの計算と根拠', en: 'How the ROI is calculated'}],
   ['ガント スケジュール 工程表 日程 gantt schedule', 'tasks', {click: '[data-pmt="gantt"]', ja: 'スケジュール（ガント）', en: 'Schedule (Gantt)'}],
   ['RACI 役割分担 責任分担', 'tasks', {click: '[data-pmt="raci"]', ja: 'RACI', en: 'RACI'}],
