@@ -1864,7 +1864,7 @@ function riskHTML(){
 EN['ダッシュボード']='Dashboard';EN['相関（CORREL）']='Correlation (CORREL)';EN['ドライバー分析']='Driver analysis';EN['非線形・層別']='Non-linear & stratified';
 /* ================= analytics engine (KPI dashboard) ================= */
 const AN_MAXROWS=8000;
-const AN_OUT=/csat|nps|ces\b|満足|推奨|sentiment|感情|churn|解約|complain|苦情|クレーム|fcr|一次解決|resolution|再入電|repeat|recontact|retention|継続率|survey|アンケート/i;
+const AN_OUT=/csat|nps|ces\b|appt|アポ|show_rate|来場|満足|推奨|sentiment|感情|churn|解約|complain|苦情|クレーム|fcr|一次解決|resolution|再入電|repeat|recontact|retention|継続率|survey|アンケート/i;
 const AN_OFF=/(^|_|\b)id$|^id(_|\b)|番号|コード|code$|name$|氏名|名前|agent$|担当者|email_?address|phone_?number|memo|メモ|コメント|comment/i;
 const AN_AG=/agent|オペレーター|オペレータ|担当者|スタッフ|staff|employee|社員|advisor|アドバイザー|(^|_)rep(_|$)|op_?id/i;
 const AN_LOWER=/aht|処理時間|handle|acw|後処理|wrap|hold|保留|transfer|転送|escalat|エスカレ|asa|wait|待ち|queue_?time|abandon|放棄|absen|欠勤|遅刻|attrition|離職|repeat|再入電|recontact|complain|苦情|クレーム|churn|解約|cost|コスト|ces\b/i;
@@ -1894,7 +1894,7 @@ function anBuild(rows,name){
   });
   const numc=cols.filter(c=>c.type==='num');
   if(numc.length<2)return{error:'numeric'};
-  const pref=[/csat|満足/i,/nps|推奨/i,/fcr|一次解決/i];
+  const pref=[/csat|満足/i,/nps|推奨/i,/fcr|一次解決/i,/appt|アポ/i];
   let target=null;for(const re of pref){const c=numc.find(c=>re.test(c.k));if(c){target=c.k;break;}}
   if(!target){const o=numc.find(c=>c.role==='outcome');target=o?o.k:numc[numc.length-1].k;}
   const out={name:name||'data',n:n,total:total,sampled:sampled,cols:cols,target:target,alpha:0.5,tg:{},ver:Date.now()};
@@ -2004,12 +2004,12 @@ function anTrade(D,xk,yk,ck){
   const r=anMul(5),pts=[];const keepP=Math.min(1,1400/idx.length);idx.forEach(i=>{if(r()<keepP)pts.push([X.v[i],Y.v[i],C&&C.type==='cat'?C.v[i]:-1]);});
   return{x:xk,y:yk,c:C&&C.type==='cat'?ck:null,all:all,bins:bins,strata:strata,pts:pts,xmin:anQuant(X.v,0.01),xmax:anQuant(X.v,0.99)};
 }
-function anSampleCSV(){
+function anSampleCSV(ind){
   const r=anMul(20261218),g=()=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
   const head='Date,Agent_ID,Channel,Tenure_Months,Training_Hours,Wait_Sec,AHT_Sec,Hold_Sec,Transfer_Pct,QA_Score,Adherence_Pct,FCR_Pct,CSAT_Score,NPS_Score';
   const out=[head],end=new Date();end.setHours(0,0,0,0);const N=2000,agents=[];
   for(let a=0;a<70;a++){const ten=Math.min(120,Math.max(0.5,-Math.log(1-r()*0.98)*20));agents.push({id:'A'+String(a+1).padStart(3,'0'),ten:ten,skill:0.5+0.5*Math.min(1,ten/36)+0.15*g(),train:Math.max(0,Math.round(30*Math.exp(-ten/12)+4*g()+6))});}
-  for(let i=0;i<N;i++){const ag=agents[Math.floor(r()*agents.length)],u=r(),ch=u<0.5?'Phone':u<0.8?'Chat':'Email';
+  for(let i=0;i<N;i++){const ag=agents[Math.floor(r()*agents.length)],u=r(),ch=ind==='temu'?(u<0.55?'Phone':'Email'):u<0.5?'Phone':u<0.8?'Chat':'Email';
     const d=new Date(end);d.setDate(end.getDate()-Math.floor(r()*84));
     const opt={Phone:360,Chat:560,Email:420}[ch];
     const wait=Math.max(3,Math.round(({Phone:70,Chat:95,Email:240}[ch])*Math.exp(0.55*g())));
@@ -2681,7 +2681,40 @@ function bkOpen(){const d=$('#bkDlg');$('#bkT').textContent=LG('バックアッ�
 
 /* ================= demo center (dummy data) ================= */
 function demoRand(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
-function demoVolCSV(){
+/* outbound timeshare KPI sample (dummy): appointment rate rises with skill and peaks at a moderate talk time; rushing (high dials/hour) costs shows and raises complaints */
+function anSampleCSVOb(){
+  const r=anMul(20261225),g=()=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const out=['Date,Agent_ID,List,Tenure_Months,Training_Hours,Dials_per_Hour,Talk_Sec,Connect_Pct,RPC_Pct,QA_Score,Appt_Rate_Pct,Show_Rate_Pct,Complaint_Rate_Pct'],end=new Date();end.setHours(0,0,0,0);const agents=[];
+  const LI=[['Cold',0.45,9,5],['Inquiry',0.35,27,13],['Guest',0.2,22,12]];
+  for(let a=0;a<40;a++){const ten=Math.min(60,Math.max(0.5,-Math.log(1-r()*0.97)*12));agents.push({id:'A'+String(a+1).padStart(3,'0'),ten:ten,skill:0.55+0.45*Math.min(1,ten/24)+0.12*g(),train:Math.max(2,Math.round(24*Math.exp(-ten/10)+4*g()+6)),pace:0.9+0.25*r()});}
+  for(let i=0;i<2000;i++){const ag=agents[Math.floor(r()*agents.length)],u=r(),L=u<0.45?LI[0]:u<0.8?LI[1]:LI[2];
+    const d=new Date(end);d.setDate(end.getDate()-Math.floor(r()*84));
+    const dph=Math.max(10,Math.min(34,(15+7*ag.skill)*ag.pace+2*g()));
+    const talk=Math.max(80,Math.round(260*(1.05-0.15*(ag.skill-0.8))*Math.exp(0.3*g())));
+    const conn=Math.max(12,Math.min(45,26+2*g()+(L[0]==='Cold'?-3:2)));
+    const rpc=Math.max(4,Math.min(40,L[2]*(0.85+0.25*ag.skill)+2*g()));
+    const qa=Math.max(60,Math.min(100,80+12*ag.skill+0.2*ag.train-(dph>24?(dph-24)*0.8:0)+4*g()));
+    const opt=1-Math.pow((talk-290)/240,2);
+    const appt=Math.max(0.5,Math.min(30,L[3]*(0.65+0.5*ag.skill)*(0.75+0.25*Math.max(0,opt))-(dph>24?(dph-24)*0.35:0)+1.4*g()));
+    const show=Math.max(30,Math.min(92,48+0.22*(qa-80)*2-(dph>24?(dph-24)*1.1:0)+(L[0]==='Guest'?6:L[0]==='Cold'?-6:0)+5*g()));
+    const cmpl=Math.max(0,Math.min(8,2.6-0.06*(qa-80)+(dph>24?(dph-24)*0.12:0)+(L[0]==='Cold'?0.6:0)+0.5*g()));
+    out.push([d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),ag.id,L[0],ag.ten.toFixed(1),ag.train,dph.toFixed(1),talk,conn.toFixed(1),rpc.toFixed(1),qa.toFixed(1),appt.toFixed(1),show.toFixed(1),cmpl.toFixed(2)].join(','));}
+  return out.join('\n');
+}
+function demoVolCSV(ind){
+  if(ind==='tsob'||ind==='temu'){
+    const rnd=demoRand(ind==='tsob'?17:27),L=[LG('日付,時刻,キュー,件数,AHT(秒)','Date,Time,Queue,Calls,AHT_Sec')],ob=ind==='tsob';
+    const Q=ob?[[LG('発信','Outbound'),230,130],[LG('受電（折り返し）','Inbound (callbacks)'),6,300]]:[[LG('電話','Phone'),30,400]];
+    const H0=ob?11:9,SH=ob?[0.8,0.85,0.6,0.6,0.85,0.9,0.95,1,1,1,1.05,1.05,1.1,1.15,1.3,1.35,1.35,1.3]:[0.7,1.2,1.55,1.5,1.25,0.9,0.85,1.05,1.3,1.25,1.15,1.05,1,0.95,0.9,0.85,0.8,0.75,0.7,0.65,0.55,0.45];
+    const DOWF=ob?[1,1,1,1,1,0.8,0]:[1.3,1.1,1,1,1.05,0.8,0.7];
+    const end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()-1);const start=new Date(end);start.setDate(start.getDate()-27);let di=0;
+    for(const d=new Date(start);d<=end;d.setDate(d.getDate()+1),di++){const w=(d.getDay()+6)%7;if(!DOWF[w])continue;
+      const spike=!ob&&di>=7&&di<=10?1.6:1,ds=d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate());
+      SH.forEach((f,k)=>{const tm=pad2(H0+Math.floor(k/2))+':'+(k%2?'30':'00');
+        Q.forEach(([q,base,aht],qi)=>{const n=Math.max(0,Math.round(base*DOWF[w]*f*(qi===0?spike:1)*(0.88+rnd()*0.24)));L.push(ds+','+tm+','+q+','+n+','+Math.round(aht*(0.93+rnd()*0.14)));});});}
+    return L.join('\n');
+  }
+
   const rnd=demoRand(7),L=[LG('日付,時刻,キュー,件数,AHT(秒)','Date,Time,Queue,Calls,AHT_Sec')];
   const QN=LANG==='en'?['Phone','Chat']:['電話','チャット'];
   const end=new Date();end.setHours(0,0,0,0);end.setDate(end.getDate()-1);
@@ -2699,8 +2732,8 @@ function demoVolCSV(){
   }
   return L.join('\n');
 }
-function demoRosterCSV(){
-  const E=LANG==='en',ft=E?'Full-time':'正社員',ct=E?'Contract':'契約社員',pt=E?'PT':'パート',ph=E?'Phone':'電話',pc=E?'Phone/Chat':'電話/チャット';
+function demoRosterCSV(ind){
+  const E=LANG==='en',ft=E?'Full-time':'正社員',ct=E?'Contract':'契約社員',pt=E?'PT':'パート',ph=ind==='tsob'?(E?'Outbound':'発信'):E?'Phone':'電話',pc=ind==='tsob'?(E?'Outbound/Inbound':'発信/受電'):ind==='temu'?(E?'Phone/Email':'電話/メール'):E?'Phone/Chat':'電話/チャット';
   const t0=new Date();t0.setHours(0,0,0,0);const D=(wd,i)=>{const d=new Date(t0);d.setDate(d.getDate()+1+((wd-(d.getDay()+6)%7)+7)%7+7*(i%3));return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());};
   const R=[[48,290,86,ft,1,pc,5,1900],[36,305,84,ft,1,pc,4,1850],[30,315,82,ct,0,pc,4,1600],[26,330,80,ct,0,ph,0,1550],[22,345,79,ct,0,pc,4,1550],[18,360,77,pt,0,ph,4,1400],[15,370,76,pt,0,ph,2,1400],[12,385,74,ct,0,ph,4,1500],
     [10,400,71,pt,0,ph,-1,1350],[8,415,69,pt,0,ph,4,1350],[6,430,66,pt,0,ph,3,1350],[4,445,64,pt,0,ph,-1,1300],[2,470,60,pt,0,ph,4,1300],[2,480,58,pt,0,ph,-1,1300],[1,500,55,pt,0,ph,4,1300],[1,510,52,pt,0,ph,-1,1300]];
@@ -2708,13 +2741,13 @@ function demoRosterCSV(){
   R.forEach((r,i)=>L.push([(E?'Dummy':'ダミー')+pad2(i+1),r[0],r[1],r[2],r[3],r[4]?(E?'yes':'○'):'-',r[5],r[6]>=0?D(r[6],i):'',r[7]].join(',')));
   return L.join('\n');
 }
-function demoV(){
-  const rows=parseCSV(demoVolCSV()).rows,map=Object.assign({dt:-1,date:-1,time:-1,count:-1,aht:-1,queue:-1},guessCols(rows[0])),types={};
+function demoV(ind){
+  const rows=parseCSV(demoVolCSV(ind)).rows,map=Object.assign({dt:-1,date:-1,time:-1,count:-1,aht:-1,queue:-1},guessCols(rows[0])),types={};
   rows.slice(1).forEach(r=>{const v=r[map.queue];if(v&&types[v]==null)types[v]=typeOfName(v);});
   const V=analyzeVolume(rows.slice(1),map,types,'sec',2);return V&&!V.error?V:null;
 }
-function demoM(){const M=analyzeMembers(parseCSV(demoRosterCSV()).rows);return M&&!M.error?M:null;}
-function demoK(){return anBuild(parseCSV(anSampleCSV()).rows,LG('サンプルKPIデータ（ダミー）','Sample KPI data (dummy)'));}
+function demoM(ind){const M=analyzeMembers(parseCSV(demoRosterCSV(ind)).rows);return M&&!M.error?M:null;}
+function demoK(ind){return ind==='tsob'?anBuild(parseCSV(anSampleCSVOb()).rows,LG('サンプルKPIデータ（アウトバウンド・ダミー）','Sample KPI data (outbound, dummy)')):ind==='temu'?anBuild(parseCSV(anSampleCSV('temu')).rows,LG('サンプルKPIデータ（越境EC・ダミー）','Sample KPI data (cross-border e-commerce, dummy)')):anBuild(parseCSV(anSampleCSV()).rows,LG('サンプルKPIデータ（ダミー）','Sample KPI data (dummy)'));}
 function makeDemo(){
   save();
   const w=wsNew(LG('デモセンター','Demo center'),normS({}));w.client=LG('サンプル株式会社（ダミー）','Sample Co. (dummy)');w.author=LG('センター課題ナビ','Center Navi');w.demo=true;w.seed=1;
@@ -2724,8 +2757,9 @@ function makeDemo(){
 const wsEmpty=()=>!S.jds.length&&!S.V&&!S.M&&!S.K&&!S.sel.length&&!(S.custom||[]).length;
 function fillDemo(){
   const w=curWS();if(!w)return;w.demo=true;w.seed=1;if(!w.client)w.client=LG('サンプル株式会社（ダミー）','Sample Co. (dummy)');wsPersist();
-  const sm=SAMPLES[0],v=LANG==='en'&&sm.en?sm.en:sm,j=newJD(v.text,v.title);S.jds.push(j);switchJD(j.id,true);
-  S.V=demoV();S.M=demoM();S.K=demoK();anCache={};
+  let ind='';try{ind=(SUITE&&SUITE.case&&SUITE.case.industry)||'';}catch(e){}
+  const sm=IND_JD[ind]||SAMPLES[0],v=LANG==='en'&&sm.en?sm.en:sm,j=newJD(v.text,v.title);S.jds.push(j);switchJD(j.id,true);
+  S.V=demoV(ind);S.M=demoM(ind);S.K=demoK(ind);anCache={};
   autoPick();
   signals().filter(x=>x.lv==='warn').forEach(x=>{const id=x.p&&x.p[0];const p=id&&P.find(y=>y.id===id);if(p&&fit(p,prof())&&S.sel.indexOf(id)<0&&S.sel.length<8)S.sel.push(id);});
   save();renderHead();demoSeedCheck();

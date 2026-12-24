@@ -15,7 +15,7 @@ function roiWhy(a = autoCalc(), c = C) {
   ];
   const fteSrc = nz(v.fte) === COST_BASIS.fte.v ? 'market' : 'case';
   const inputs = [
-    [L('月間呼量・用件の構成比・AHT', 'Volume, reason mix, AHT'), L('この案件の入力（空欄は業種テンプレート）', 'This case’s inputs (template where blank)'), 'case'],
+    [isOb() ? L('月間の架電数・架電の結果の構成比・AHT', 'Dials, outcome mix, AHT') : L('月間呼量・用件の構成比・AHT', 'Volume, reason mix, AHT'), L('この案件の入力（空欄は業種テンプレート）', 'This case’s inputs (template where blank)'), 'case'],
     [L('月160時間・シュリンケージ30%・目標稼働率85%', '160 h, 30% shrinkage, 85% occupancy'), L('一般的な前提。稼働率は判定基準（80〜88%）の中ほど', 'Common assumptions; occupancy mid-band of your 80–88% standard'), ''],
     [L('1人の月額人件費 ', 'Cost per FTE ') + fx(nz(v.fte)) + L('円', ''), fteSrc === 'market' ? L(COST_BASIS.fte.ja, COST_BASIS.fte.en) : L('この案件で入力した値', 'Entered for this case'), fteSrc],
     ...a.used.map(k => { const lv = leverOf(k, c); return [L(LEVERS[k].ja, LEVERS[k].en) + L('（効果・費用）', ' (effect, cost)'), lv.src === 'alex' ? L('Alexの実績（EC・SaaS）。効果は1つの数字から保守・積極を±5ポイント', 'Alex’s track record (EC, SaaS); low/high = ±5 points') : k === 'genai' ? L(COST_BASIS.genai.ja, COST_BASIS.genai.en) : L('目安。見積もりが出たら置き換える', 'Rough guide; replace with quotes'), lv.src || 'ph'] ; })

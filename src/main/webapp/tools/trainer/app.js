@@ -13,10 +13,21 @@ let SET = SET_INS, ALLQ = CH.flatMap(c => c.quiz.map((q, i) => ({...q, ch: c.id,
 const hsh = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const order = (k, n) => { const a = [...Array(n).keys()]; let h = hsh(k); for (let i = n - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+/* each suite case has its own learners: switching cases at the top swaps the cohort */
+function linkCohort(inp) {
+  const id = inp.caseId; if (S.caseNow === id) return false;
+  S.byCase = S.byCase || {};
+  if (S.caseNow) S.byCase[S.caseNow] = {L: S.L, cur: S.cur}; else S.solo = {L: S.L, cur: S.cur};
+  let w = S.byCase[id]; delete S.byCase[id];
+  if (!w && !S.adopted && (inp.case?.demo || !inp.case?.industry || inp.case.industry === 'ins')) { w = S.solo; S.adopted = id; } /* learners from before this change stay with the insurance / demo case */
+  if (!w || !Array.isArray(w.L) || !w.L.length) { const L = sample(); w = {L, cur: L[0].id}; }
+  if (w === S.solo) S.solo = null;
+  S.L = w.L; S.cur = w.cur; S.caseNow = id; RPS = null; TEST = null; save(); return true;
+}
 function learner(name, batch) { return {id: uid(), name, batch: batch || '第1期', status: 'active', start: today(), prog: {}, rp: [], test: {best: null, last: null, pass: false, n: 0}, g: [{}, {}, {}, {}]}; }
 function sample() {
   const L = [['受講者A', 8, [4, 3, 4, 3, 4, 4, 3], 86, [[3.6, 62, 82], [4.2, 58, 85], [6.1, 80, 86]]], ['受講者B', 12, [4, 4, 5, 4, 4, 5, 4], 93, [[4, 55, 84], [4.4, 60, 87], [6.3, 82, 88]]], ['受講者C', 6, [3, 2, 3, 3, 2, 3, 3], 73, [[3.2, 41, 74], [3.8, 48, 77], [5.5, 66, 76], [6, 76, 79]]], ['受講者D', 12, [4, 4, 4, 3, 4, 4, 4], 80, [[4.1, 52, 80], [4.3, 57, 81], [6, 76, 82]]], ['受講者E', 3, [3, 3, 3, 2, 3, 3, 3], null, []], ['受講者F', 9, [4, 3, 3, 3, 3, 4, 3], 66, [[3.5, 44, 71]]]];
-  return L.map(([n, chs, rp, test, g], i) => { const l = learner(n, '第5期（サンプル）'); CH.slice(0, chs).forEach(c => l.prog[c.id] = {read: true, ok: 3, done: true}); l.rp = [{sc: 'hosp', at: Date.now() - 864e5 * (6 - i), total: Math.round(rp.reduce((a, b) => a + b, 0) / 35 * 100), s: Object.fromEntries(RUBRIC.map(([k], j) => [k, rp[j]]))}]; if (test != null) l.test = {best: test, last: test, pass: test >= 80, n: 1}; g.forEach(([h, c, q], j) => l.g[j] = {hrs: h, cnt: c, qa: q}); if (i === 5) l.status = 'left'; return l; });
+  return L.map(([n, chs, rp, test, g], i) => { const l = learner(n, '第5期（サンプル）'); CH.slice(0, chs).forEach(c => l.prog[c.id] = {read: true, ok: 3, done: true}); l.rp = [{sc: (RP[0] && RP[0].id) || 'hosp', at: Date.now() - 864e5 * (6 - i), total: Math.round(rp.reduce((a, b) => a + b, 0) / 35 * 100), s: Object.fromEntries(RUBRIC.map(([k], j) => [k, rp[j]]))}]; if (test != null) l.test = {best: test, last: test, pass: test >= 80, n: 1}; g.forEach(([h, c, q], j) => l.g[j] = {hrs: h, cnt: c, qa: q}); if (i === 5) l.status = 'left'; return l; });
 }
 function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && Array.isArray(o.L)) return o; } catch (e) {} const L = sample(); return {v: 1, mode: 'learner', cur: L[0].id, L, base: 85, grid: GRID0}; }
 let saveT = null; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} emit(); }, 400); };
@@ -235,7 +246,7 @@ $('dlg').onclick = e => { if (e.target.id === 'dlg') $('dlg').hidden = true; };
 /* suite link */
 async function suiteLink() {
   EMB = await use('embed'); if (!EMB) return;
-  const apply = inp => { try { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); const sw = useSet(inp.case?.industry); emit(); if (sw || !(VIEW === 'roleplay' && RPS)) render(); } catch (e) {} };
+  const apply = inp => { try { if (!inp || inp.suite !== 'cx-suite' || typeof inp.caseId !== 'string') return; SUITE = inp; $('suiteTag').hidden = false; $('suiteTag').textContent = 'スイート連携：' + String(inp.case?.name || '').slice(0, 30); const sw = useSet(inp.case?.industry), sw2 = linkCohort(inp); emit(); if (sw || sw2 || !(VIEW === 'roleplay' && RPS)) render(); } catch (e) {} };
   apply(EMB.input?.()); EMB.onInput?.(apply); EMB.fit?.(true);
 }
 const boot = d => { S = load(); if (S.set) useSet(S.set); if (d?.view) VIEW = d.view; if (d?.rps) RPS = d.rps; if (d?.test) TEST = d.test; const h = location.hash.slice(1); if (h) VIEW = h; render(); suiteLink(); };

@@ -68,8 +68,9 @@ function newCaseDialog() {
   dlg(L('新しい案件', 'New case'), `<div class="fg" style="grid-template-columns:1fr">
     <label class="fld"><span>${L('クライアント名（社名は伏せてもOK）', 'Client name')}</span><input type="text" id="ncName" placeholder="${L('例：A社・保険・コールセンター', 'e.g. Company A – insurance')}"></label>
     <label class="fld"><span>${L('業種テンプレート', 'Industry template')}</span><select id="ncInd">${Object.entries(TPL).map(([k, t]) => `<option value="${k}">${esc(L(t.ja, t.en))}</option>`).join('')}</select></label>
-    <p class="note">${L('業種に合わせて、問い合わせ理由の初期値と判定基準の一部が入ります。あとから変えられます。', 'The template pre-fills contact reasons and adjusts a few thresholds. You can change everything later.')}</p></div>`,
-    [{t: L('デモ案件を追加', 'Add demo case'), cls: 'ghost', fn: () => addCase(demoCase())}, {t: L('キャンセル', 'Cancel'), cls: 'ghost'},
+    <p class="note">${L('業種に合わせて、問い合わせ理由の初期値と判定基準の一部が入ります。あとから変えられます。', 'The template pre-fills contact reasons and adjusts a few thresholds. You can change everything later.')}</p>
+    <p class="note">${L('「デモ案件を追加」は、選んだ業種のデモ（架空のデータ一式）を追加します。デモがある業種：保険、アウトバウンド（タイムシェア）、越境EC（TEMU）。ほかの業種は保険のデモになります。', '“Add demo case” adds a fully filled, fictional demo for the selected industry: insurance, outbound timeshare or cross-border e-commerce (Temu). Other industries get the insurance demo.')}</p></div>`,
+    [{t: L('デモ案件を追加', 'Add demo case'), cls: 'ghost', fn: () => { const k = $('ncInd').value; addCase((DEMO_BY_IND[k] || DEMO_BY_IND.ins)()); go('home'); }}, {t: L('キャンセル', 'Cancel'), cls: 'ghost'},
      {t: L('作成', 'Create'), cls: 'pri', fn: () => { const c = blankCase($('ncInd').value); c.name = $('ncName').value.trim() || L('新しい案件', 'New case'); addCase(c); go('home'); }}]);
 }
 function deleteCaseDialog() {

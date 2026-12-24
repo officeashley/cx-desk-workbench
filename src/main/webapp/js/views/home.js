@@ -53,7 +53,7 @@ reg({
         <div class="card"><h3>${L('案件の前提', 'Case basics')}</h3><div class="fg">
           ${fld('name', L('クライアント名', 'Client'))}${fld('industry', L('業種テンプレート', 'Industry'), {t: 'sel', opts: Object.entries(TPL).map(([k, t]) => [k, L(t.ja, t.en)])})}
           ${fld('seats', L('席数', 'Seats'), {t: 'num'})}${fld('hc', L('在籍人数', 'Headcount'), {t: 'num'})}${fld('hours', L('営業時間', 'Hours'))}${fld('start', L('支援の開始日', 'Start date'), {t: 'date'})}${fld('temp', L('派遣・契約社員が中心（離職率の判定を30%／45%にする）', 'Mostly temp/contract staff (attrition thresholds 30%/45%)'), {t: 'chk'})}
-          ${fld('vol.month', L('月間呼量', 'Monthly volume'), {t: 'num', unit: L('件', '')})}${fld('vol.agents', L('今のオペレーター（FTE）', 'Current agents (FTE)'), {t: 'num', unit: L('人', '')})}${fld('vol.shrink', L('シュリンケージ', 'Shrinkage'), {t: 'num', unit: '%'})}${fld('vol.occT', L('目標稼働率', 'Target occupancy'), {t: 'num', unit: '%'})}${fld('vol.hpf', L('1人の月間勤務', 'Paid hrs / FTE / month'), {t: 'num', unit: L('時間', 'h')})}${fld('vol.fte', L('1人の月額人件費', 'Loaded cost / FTE / month'), {t: 'num', unit: L('円', 'JPY')})}
+          ${fld('vol.month', lbl('vol', '月間呼量', 'Monthly volume'), {t: 'num', unit: L('件', '')})}${fld('vol.agents', L('今のオペレーター（FTE）', 'Current agents (FTE)'), {t: 'num', unit: L('人', '')})}${fld('vol.shrink', L('シュリンケージ', 'Shrinkage'), {t: 'num', unit: '%'})}${fld('vol.occT', L('目標稼働率', 'Target occupancy'), {t: 'num', unit: '%'})}${fld('vol.hpf', L('1人の月間勤務', 'Paid hrs / FTE / month'), {t: 'num', unit: L('時間', 'h')})}${fld('vol.fte', L('1人の月額人件費', 'Loaded cost / FTE / month'), {t: 'num', unit: L('円', 'JPY')})}
         </div></div>
         <div class="card"><h3>${L('ツール', 'Tools')}</h3><div class="g2">${tools}</div></div>
       </div>

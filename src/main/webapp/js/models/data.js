@@ -311,3 +311,85 @@ function demoCase() {
   if (typeof pmDemo === 'function') pmDemo(c);
   return c;
 }
+
+/* ---- demo cases for the outbound timeshare and cross-border e-commerce (Temu-type) templates; all fictional ---- */
+const DEMO_SHIFTS_OB = `name,date,start,end,break_min
+青木,2027-01-04,11:00,20:00,60
+青木,2027-01-05,11:00,20:00,60
+青木,2027-01-06,11:00,21:30,60
+青木,2027-01-07,11:00,20:00,60
+青木,2027-01-08,11:00,20:00,60
+青木,2027-01-09,11:00,20:00,60
+青木,2027-01-10,11:00,20:00,60
+石井,2027-01-04,12:00,18:30,30
+石井,2027-01-05,14:00,22:30,60
+石井,2027-01-06,11:00,20:00,60
+石井,2027-01-08,11:00,20:00,60
+上田,2027-01-04,11:00,17:30,0
+上田,2027-01-05,11:00,20:00,45
+上田,2027-01-06,13:00,20:00,60`;
+const demoStart = (days = 38) => { const d = new Date(); d.setDate(d.getDate() - days); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const demoWk = i => 'W' + String(i + 1).padStart(2, '0');
+function demoCaseOb(id) {
+  const c = blankCase('tsob');
+  Object.assign(c, {id: id || c.id, name: 'Yホテルズ バケーションクラブ（架空）', demo: true, seats: 40, hc: 48, hours: '11:00-20:00', temp: false, start: demoStart()});
+  c.kpi.base = {dph: 16.5, conn: 25, rpc: 14.5, conv: 8.2, show: 57, close: 10.5, cpa: 12500, aht: 5.4, cmpl: 2.8, qa: 89, occ: 76, adh: 79, abs: 9, attr: 62, ret90: 55, sme: 11};
+  c.kpi.cur = {dph: 21.8, conn: 28.5, rpc: 17.6, conv: 10.4, show: 65, close: 12.8, cpa: 8800, aht: 5.1, cmpl: 1.5, qa: 95.2, occ: 83, adh: 86, abs: 6.8, attr: 54, ret90: 66, sme: 8};
+  c.vol = {month: 98000, agents: 38, days: 22, shrink: 25, occT: 85, hpf: 160, fte: 350000, slSec: 20};
+  Object.assign(c.ob, {deal: 2800000, stay: 45000, other: 3500000, close: null,
+    lists: [{n: '外部リスト（コールド）', sh: 45, rpc: 9, conv: 5, show: 48}, {n: '資料請求・Web問い合わせ', sh: 35, rpc: 27, conv: 13, show: 66}, {n: '宿泊者・ホテル会員', sh: 20, rpc: 22, conv: 12, show: 72}],
+    slot: '16:00', tgtA: 88, appt: 41, dials: 3400, conn: 985, rpc: 578, login: 33, plan: 37,
+    log: [{t: '13:00', dials: 1350, rpc: 228, appt: 17, tgtA: 88, login: 31, lv: 'warn'}, {t: '14:30', dials: 2380, rpc: 401, appt: 29, tgtA: 88, login: 34, lv: 'warn'}]});
+  c.rmap = {0: true, 1: true, 2: true, 3: true, 4: true, 6: true};
+  c.notes = 'クライアント（バケーションクラブ営業本部）より：1アポあたりの費用が上がり、来場率が57%まで下がった。法務から「架電停止の依頼と苦情が増えている」と指摘があった。来期は外部リストの購入を減らしたい。CRMはSalesforce、発信は手動。';
+  c.itv = '【SV・Aさん】夕方18時以降のほうが本人につながるのに、シフトは11〜18時が中心。\n【オペレーター・Bさん】外部リストは番号違いが多く、「どこで番号を知ったのか」と聞かれることも多い。答え方が決まっていない。\n【新人・Cさん】断られたあとに「もう一押し」と言われるが、強引に感じてつらい。\n【QA・Dさん】名乗りと勧誘目的の明示が抜ける通話が月に数件ある。録音の確認は週10件だけ。\n【マネージャー・Eさん】アポ数で評価しているので、来場しないアポが混ざる。';
+  c.ppl.batches = [{n: '第1期', hired: 14, active: 6, fpy: 3, spy: 2}, {n: '第2期', hired: 12, active: 7, fpy: 4, spy: 2}, {n: '第3期', hired: 15, active: 10, fpy: 7, spy: 2}, {n: '第4期', hired: 10, active: 9, fpy: 6, spy: 1}];
+  c.ppl.why = [{n: '断られ続けるのがつらい', c: 7}, {n: 'アポのノルマ・評価', c: 5}, {n: 'より良い機会', c: 4}, {n: '夜のシフト', c: 3}, {n: '苦情・強い言葉', c: 2}, {n: '家庭の事情', c: 1}];
+  Object.assign(c.ppl.cost, {hc: 38, attr: 54, wage: 1650});
+  c.ppl.shifts = DEMO_SHIFTS_OB;
+  Object.assign(c.bpo, {ft: 36, fte: 350000, seats: 34, vol: 1900, cpc: 9000});
+  c.bpo.vend = [{n: 'A社（大手テレマーケティング）', s: [4, 3, 4, 3, 3]}, {n: 'B社（成果報酬型）', s: [3, 4, 2, 4, 3]}, {n: 'C社（リゾート・旅行に強い）', s: [4, 4, 4, 2, 4]}];
+  const show = [56, 58, 55, 57, 56, 58, 57, 55, 60, 62, 63, 64, 66, 65, 67, 68], shp = [57, 58, 56, 57, 55, 58, 58, 56, 64, 67, 69, 70, 72, 72, 74, 75], shc = [55, 57, 54, 56, 57, 57, 56, 54, 56, 57, 57, 58, 59, 58, 60, 60];
+  const conv = [8.1, 8.4, 8.0, 8.3, 8.2, 8.5, 8.1, 8.3, 8.9, 9.4, 9.8, 10.1, 10.3, 10.4, 10.6, 10.5], cmpl = [2.9, 2.7, 3.0, 2.8, 2.9, 2.6, 2.8, 2.7, 2.2, 1.9, 1.7, 1.6, 1.5, 1.4, 1.5, 1.3];
+  c.imp = {metric: 'show', start: 8, win: 8, data: {
+    show: show.map((v, i) => ({w: demoWk(i), v, p: shp[i], c: shc[i], note: i === 8 ? '来場前の確認連絡を開始（2チーム）' : ''})),
+    conv: conv.map((v, i) => ({w: demoWk(i), v, note: i === 8 ? '断り文句のロールプレイ開始' : ''})),
+    cmpl: cmpl.map((v, i) => ({w: demoWk(i), v, note: i === 8 ? '架電禁止リストの即日反映を開始' : ''}))}};
+  Object.assign(c.rep, {period: '支援開始から2か月目', org: 'バケーションクラブ営業本部長 1名\nアウトバウンドSV 4名（1チーム約10名）\nオペレーター 38名（契約社員・パート）\n品質管理（QA）1名\nAlex CX Advisory（改善支援・週2日オンサイト）',
+    risks: '・外部リストの入手元と利用目的の確認が終わっていない（法務と確認中）\n・夕方の人員不足（シフトの組み替えを準備中）\n・来場率の改善が一部のチームにとどまっている',
+    eng: '上位者の通話を毎朝1本共有。断られ続ける負担を減らすため、1時間ごとの小休憩を導入。'});
+  if (typeof pmDemo === 'function') pmDemo(c);
+  return c;
+}
+function demoCaseTemu(id) {
+  const c = blankCase('temu');
+  Object.assign(c, {id: id || c.id, name: 'T社 越境ECマーケットプレイス（架空）', demo: true, seats: 70, hc: 86, hours: '9:00-20:00', temp: true, start: demoStart()});
+  c.kpi.base = {sl: 52, aban: 14, aht: 7.4, fcr: 58, rcr: 26, tr: 11, csat: 63, occ: 90, adh: 80, abs: 8, attr: 48, ret90: 66, sme: 10, tqbq: 14, qacs: .2, hold: 95, erl: 71, bl: 640};
+  c.kpi.cur = {sl: 68, aban: 8.5, aht: 6.9, fcr: 64, rcr: 21, tr: 9, csat: 69, occ: 87, adh: 85, abs: 6.9, attr: 44, ret90: 72, sme: 8, tqbq: 11, qacs: .29, hold: 80, erl: 84, bl: 180};
+  c.vol = {month: 46000, agents: 74, days: 22, shrink: 30, occT: 85, hpf: 160, fte: 300000, slSec: 20};
+  c.rmap = {0: true, 1: true, 2: true, 3: true, 4: true, 6: true};
+  c.notes = 'クライアント（CS部門長）より：セールの翌週に配送の問い合わせが急増し、電話がつながらない。メールの未返信が600件を超えた。返品・返金の案内が人によって違うという苦情がある。生成AIでメールの下書きを作りたい。';
+  c.itv = '【SV・Aさん】セールの翌週は「いつ届くか」の電話が倍になる。追跡画面を見れば分かる内容がほとんど。\n【オペレーター・Bさん】返品の条件（期限・送料）が変わったことを、お客さまから聞いて知ることがある。\n【メール担当・Cさん】1件に何往復もかかる。テンプレートが古い。\n【新人・Dさん】「配達済みなのに届かない」の調査の進め方が人によって違う。\n【QA・Eさん】不審なSMSの問い合わせに、公式の確認方法を案内できていない人がいる。';
+  Object.assign(c.rta.cur, {slot: '11:00', fc: 210, act: 248, plan: 58, login: 52, avail: 1, q: 31, wait: 165, slI: 44, acw: 6});
+  c.rta.log = [{t: '10:00', fc: 190, act: 205, login: 50, q: 12, slI: 66, lv: 'warn'}, {t: '10:30', fc: 200, act: 236, login: 51, q: 22, slI: 51, lv: 'bad'}];
+  c.ppl.batches = [{n: '第1期', hired: 16, active: 10, fpy: 6, spy: 3}, {n: '第2期', hired: 12, active: 8, fpy: 5, spy: 2}, {n: '第3期', hired: 18, active: 15, fpy: 10, spy: 3}, {n: '第4期', hired: 14, active: 13, fpy: 9, spy: 2}];
+  c.ppl.why = [{n: '問い合わせの多さ・忙しさ', c: 6}, {n: '苦情・強い言葉', c: 4}, {n: 'より良い機会', c: 4}, {n: 'ポリシーの変更が多い', c: 3}, {n: 'シフト・働き方', c: 2}, {n: '家庭の事情', c: 1}];
+  Object.assign(c.ppl.cost, {hc: 74, attr: 44});
+  c.ppl.shifts = DEMO_SHIFTS;
+  Object.assign(c.bpo, {ft: 60, seats: 55, vol: 39000});
+  c.bpo.vend = [{n: 'A社（大手BPO）', s: [4, 4, 4, 3, 3]}, {n: 'B社（多言語に強い）', s: [3, 3, 4, 4, 3]}, {n: 'C社（EC特化）', s: [5, 4, 3, 3, 4]}];
+  const sl = [51, 53, 50, 52, 49, 54, 52, 50, 57, 60, 62, 64, 66, 67, 69, 70], slp = [52, 54, 51, 52, 50, 55, 53, 51, 62, 66, 69, 71, 73, 74, 76, 77], slc = [50, 52, 49, 51, 48, 53, 51, 49, 52, 54, 55, 57, 58, 59, 61, 62];
+  const erl = [70, 72, 69, 71, 70, 73, 72, 71, 76, 79, 82, 84, 85, 86, 87, 88], bl = [620, 650, 700, 640, 610, 680, 660, 640, 520, 430, 350, 300, 250, 210, 190, 170], aht = [7.5, 7.4, 7.6, 7.4, 7.3, 7.5, 7.4, 7.4, 7.2, 7.1, 7.0, 6.9, 6.9, 6.8, 6.8, 6.7];
+  c.imp = {metric: 'erl', start: 8, win: 8, data: {
+    sl: sl.map((v, i) => ({w: demoWk(i), v, p: slp[i], c: slc[i], note: i === 8 ? '配送の先回り通知を開始（一部の注文）' : ''})),
+    erl: erl.map((v, i) => ({w: demoWk(i), v, note: i === 8 ? 'メールのテンプレート刷新と期限管理を開始' : ''})),
+    bl: bl.map((v, i) => ({w: demoWk(i), v, note: i === 8 ? 'メールのテンプレート刷新と期限管理を開始' : ''})),
+    aht: aht.map((v, i) => ({w: demoWk(i), v, note: i === 11 ? '返品・返金の条件を1か所に集約' : ''}))}};
+  Object.assign(c.rep, {period: '支援開始から2か月目', org: 'CS部門長 1名\nSV 7名（電話5チーム・メール2チーム）\nオペレーター 74名（派遣・契約社員）\nナレッジ担当 1名\nAlex CX Advisory（改善支援・週2日オンサイト）',
+    risks: '・セール期の呼量の急増（先回り通知の対象拡大で対応予定）\n・ポリシー変更の現場への伝達の遅れ（変更日の確認テストを準備中）\n・メール担当の採用の遅れ',
+    eng: 'ポリシーが変わった日に5分の確認テストを開始。強い苦情のあとにSVと話せる時間を設定。'});
+  if (typeof pmDemo === 'function') pmDemo(c);
+  return c;
+}
+/* the demo to add for each industry; the insurance demo is the default */
+const DEMO_BY_IND = {ins: () => demoCase(), tsob: () => demoCaseOb(), temu: () => demoCaseTemu()};

@@ -5,6 +5,8 @@
     const saved = lsLoad();
     if (saved && Array.isArray(saved.cases) && saved.cases.length) ST = saved;
     else ST = {v: 1, lang: 'ja', cur: null, cases: [normCase(demoCase())], pb: clone(PB_DEFAULT)};
+    /* add the outbound timeshare and Temu demos once (fixed ids, so devices that sync do not duplicate them) */
+    if (!ST.demoInd) { [['demo-tsob', demoCaseOb], ['demo-temu', demoCaseTemu]].forEach(([id, f]) => { if (!ST.cases.some(c => c.id === id)) ST.cases.push(normCase(f(id))); }); ST.demoInd = 1; }
     ST.pb = fixPB(ST.pb);
     ST.cases.forEach(normCase);
     LANG = ST.lang || 'ja';

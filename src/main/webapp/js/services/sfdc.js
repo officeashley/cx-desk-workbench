@@ -247,6 +247,7 @@ function sfSampleOb() {
 }
 function sfSample(type) {
   if (type === 'voice' && isOb()) return sfSampleOb();
+  const TM = C?.industry === 'temu'; /* cross-border e-commerce: delivery, returns, payments; more email */
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
   const ops = ['山田 花子', '佐藤 健', '鈴木 美咲', '高橋 翔', '田中 優子', '伊藤 大輔', '渡辺 彩', '中村 拓也', '小林 真由', '加藤 誠', '吉田 葵', '山本 蓮'];
   const fmt = t => { const d = new Date(t); return sfDay(t) + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -260,7 +261,7 @@ function sfSample(type) {
       curve.forEach((c, s) => { const n = Math.round(vol * c / cs); for (let k = 0; k < n; k++) {
         const t = d.getTime() + (9 * 3600 + s * 1800 + rnd() * 1800) * 1000, load = c / 12, base = (58 - 38 * prog) * load * load;
         const w = Math.round(-Math.log(1 - rnd() * .999) * base), patience = -Math.log(1 - rnd()) * 150, ab = w > patience && w > 15;
-        const q = rnd() < .62 ? '契約内容・変更' : rnd() < .7 ? '給付金・保険金' : '解約・その他';
+        const q = TM ? (rnd() < .55 ? '配送・追跡' : rnd() < .6 ? '返品・返金' : '支払い・アカウント') : rnd() < .62 ? '契約内容・変更' : rnd() < .7 ? '給付金・保険金' : '解約・その他';
         const oi = Math.floor(rnd() * ops.length), talk = Math.round((340 + rnd() * 320 - 50 * prog) * (0.82 + 0.36 * oi / (ops.length - 1))), hold = Math.round(rnd() < .4 ? 30 + rnd() * 150 : 0), acw = Math.round(60 + rnd() * 90);
         if (rnd() < .03) { rows.push([fmt(t), fmt(t), 0, 0, 0, '転送', '', q, pick(ops), '', '', '']); }
         rows.push(ab ? [fmt(t), '', 0, 0, 0, '着信', '放棄', q, '', '顧客' + k, '090-0000-' + String(k % 10000).padStart(4, '0'), '']
@@ -277,7 +278,7 @@ function sfSample(type) {
     head = ['ケース番号', '作成日時', '完了日時', '状況', '発生源', '種別', '作成時に完了', '再オープン', 'ケース所有者', '件名', '取引先責任者名', 'メールアドレス'];
     days.forEach(({d, i}) => { const prog = i / 35; for (let k = 0; k < 380; k++) {
       const oi = Math.floor(rnd() * ops.length), t = d.getTime() + (9 * 3600 + rnd() * 9 * 3600) * 1000, fcr = rnd() < .5 + .1 * prog + .2 * (1 - oi / (ops.length - 1)), closed = rnd() < .92;
-      rows.push(['000' + (40000 + rows.length), fmt(t), closed ? fmt(t + (fcr ? 0.2 : 8 + rnd() * 60) * 3600000) : '', closed ? '完了' : '対応中', pick(['電話', '電話', '電話', 'メール', 'Web']), pick(['契約内容', '給付金', '住所変更', '解約']), fcr ? 1 : 0, rnd() < .06 ? 1 : 0, ops[oi], '問い合わせ', '顧客' + k, 'user' + k + '@example.com']);
+      rows.push(['000' + (40000 + rows.length), fmt(t), closed ? fmt(t + (fcr ? 0.2 : 8 + rnd() * 60) * 3600000) : '', closed ? '完了' : '対応中', pick(TM ? ['電話', '電話', 'メール', 'メール', 'Web'] : ['電話', '電話', '電話', 'メール', 'Web']), pick(TM ? ['配送', '配送', '返品・返金', '支払い', 'アカウント'] : ['契約内容', '給付金', '住所変更', '解約']), fcr ? 1 : 0, rnd() < .06 ? 1 : 0, ops[oi], '問い合わせ', '顧客' + k, 'user' + k + '@example.com']);
     } });
   } else {
     head = ['回答日時', '質問', '回答値', '担当者', '自由記述コメント'];

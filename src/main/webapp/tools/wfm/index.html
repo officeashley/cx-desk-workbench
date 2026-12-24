@@ -1875,8 +1875,8 @@ function suiteLink(inp) {
     SUITE = inp; const nm = String(inp.case?.name || 'Suite case').slice(0, 60);
     let w = WS.list.find(x => x.suiteCase === inp.caseId);
     if (!w) {
-      const seed = inp.case?.demo ? null : suiteSeed(inp);
-      save(); w = wsNew(nm, inp.case?.demo ? demoState() : (seed || clone(DEFAULTS))); if (!inp.case?.demo) w.s.members = sampleMembers(); else w.demo = true;
+      const seed = suiteSeed(inp); /* outbound and email industries get their own queues, demo or not */
+      save(); w = wsNew(nm, seed || (inp.case?.demo ? demoState() : clone(DEFAULTS))); if (seed || !inp.case?.demo) w.s.members = sampleMembers(); if (inp.case?.demo) w.demo = true;
       if (seed) { const ids = w.s.queues.map(q => q.id); w.s.members.forEach(m => { m.sk = (m.sk || []).filter(x => ids.indexOf(x) >= 0); if (!m.sk.length) m.sk = [ids[0]]; }); w.indSeed = inp.case.industry; }
       w.client = nm; w.author = 'Alex CX Advisory'; w.suiteCase = inp.caseId; WS.list.push(w); wsPersist(); wsSwitch(w.id);
     } else if (WS.cur !== w.id) wsSwitch(w.id);

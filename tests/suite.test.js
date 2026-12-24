@@ -122,3 +122,17 @@ test('Temu: email KPIs are added and VOC uses the dedicated rows; e-commerce kee
   assert.match(r.scam, /^不審な/); assert.match(r.adj, /^差額返金/);
   assert.match(r.ecWrong, /^返品/); assert.match(r.ecBroken, /^不具合/);
 });
+test('Demo cases: timeshare and Temu demos are complete and internally consistent', () => {
+  const r = ev(`(() => { const o = demoCaseOb('demo-tsob'), t = demoCaseTemu('demo-temu'); normCase(o); normCase(t); const f = obCalc(o);
+    return {ids: o.id + ',' + t.id, ind: o.industry + ',' + t.industry, demo: o.demo && t.demo, tasks: o.pm.tasks.length + ',' + t.pm.tasks.length,
+      obTask: o.pm.tasks.some(x => /架電禁止/.test(x.title)), tmTask: t.pm.tasks.some(x => /メール/.test(x.title)),
+      rpc: f.rpcR, conv: f.convR, show: f.showR, cpa: f.cpa, curRpc: o.kpi.cur.rpc, curConv: o.kpi.cur.conv, curShow: o.kpi.cur.show, curCpa: o.kpi.cur.cpa,
+      obKeys: Object.keys(o.kpi.cur).every(k => kkeys(o).includes(k)), tmKeys: Object.keys(t.kpi.cur).every(k => kkeys(t).includes(k)),
+      imp: Object.keys(o.imp.data).join(',') + '|' + Object.keys(t.imp.data).join(','), dlg: typeof DEMO_BY_IND.tsob + typeof DEMO_BY_IND.temu}; })()`);
+  assert.equal(r.ids, 'demo-tsob,demo-temu'); assert.equal(r.ind, 'tsob,temu'); assert.ok(r.demo);
+  assert.equal(r.tasks, '13,13'); assert.ok(r.obTask && r.tmTask);
+  assert.ok(Math.abs(r.rpc - r.curRpc) < 1.5 && Math.abs(r.conv - r.curConv) < 1.5 && Math.abs(r.show - r.curShow) < 1.5, 'list funnel matches the current KPIs');
+  assert.ok(Math.abs(r.cpa - r.curCpa) / r.curCpa < 0.05, 'cost per appointment matches');
+  assert.ok(r.obKeys && r.tmKeys, 'every demo KPI is one the industry shows');
+  assert.equal(r.imp, 'show,conv,cmpl|sl,erl,bl,aht'); assert.equal(r.dlg, 'functionfunction');
+});
