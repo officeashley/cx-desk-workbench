@@ -34,9 +34,16 @@ const VOC_CLS = {prevent: ['防げた問い合わせ', 'Preventable', '#ff6b6b']
 const VOC_SELF = /変更したい|変更方法|やり方|方法を|方法が|手順|どこで|どうやって|いつまで|確認したい|知りたい|教えて|パスワード|再設定|住所変更|名義変更|支払方法|引き落とし日|使い方|必要書類|キャンセルしたい|キャンセル方法|再配達|在庫|再入荷|領収書/;
 /* keyword → words that appear in reason-row names (first row whose name contains one of them wins) */
 const VOC_RKW = [
+  /* a third element 1 marks a rule that is skipped when the case has no such row (outbound-only topics), so other industries are unaffected */
+  [/クーリング・?オフ|契約(を|の)?(解除|取り消|取消)/, ['解約', '架電停止'], 1],
   /* outbound: complaints about the calls themselves; appointment changes */
   [/架電停止|電話しないで|かけてこないで|しつこ|迷惑電話|勧誘の電話|二度と電話/, ['架電停止', '苦情']],
+  [/販売(の|が)?目的|勧誘(の)?目的|強引|威圧|名簿|どこで(私の)?番号|消費生活センター/, ['架電停止'], 1],
+  [/番号違い|人違い|間違い電話|かけ間違|(以前|前)の(持ち主|契約者|使用者)|(知らない|別の)人(あて|宛)|そのような(者|方|人)はいない/, ['番号が使われていない'], 1],
   [/説明会|宿泊体験|来場の(予約|日程)/, ['アポ獲得', '予約']],
+  [/会員権|タイムシェア|バケーションクラブ|オーナー(シップ|権)|(着信|留守電|留守番電話)(が|を)?(あった|残|聞)|折り返し(た|ました|ています)|何の電話/, ['折り返し'], 1],
+  [/かけ直|改めて(お)?電話|再架電|(来週|来月|夜|週末|午後|夕方|\d+時(以降|過ぎ))[^。]{0,8}(電話|連絡)(して|を|が)?(ほしい|ください|もらえ)/, ['かけ直し'], 1],
+  [/資料請求の?(取り消|取消|キャンセル)|興味がない|必要(が)?ない|必要なくなった|検討をやめ/, ['断られた'], 1],
   /* cross-border e-commerce (Temu): topics with their own rows */
   [/詐欺|不審な(メール|SMS|ＳＭＳ|電話)|なりすまし|フィッシング/, ['不審な', '詐欺']],
   [/差額返金|価格調整|遅配補償|遅延補償/, ['差額返金', '遅配補償']],
@@ -118,7 +125,7 @@ function vocReasonIdx(text, rv, rows) {
   const names = rows.map(r => vnorm(r.n));
   if (rv) { const v = vnorm(rv); let i = names.findIndex(n => n && (n === v || n.includes(v) || v.includes(n))); if (i >= 0) return i;
     for (const [re, hints] of VOC_RKW) if (re.test(rv)) { i = vocHintIdx(names, hints); if (i >= 0) return i; } }
-  for (const [re, hints] of VOC_RKW) if (re.test(text)) return vocHintIdx(names, hints); /* the first topic named decides; -1 if the case has no such reason */
+  for (const [re, hints, soft] of VOC_RKW) if (re.test(text)) { const i = vocHintIdx(names, hints); if (i >= 0 || !soft) return i; } /* the first topic named decides; -1 if the case has no such reason */
   return -1;
 }
 function vocTheme(t) { for (const th of VOC_TH) if (th.re && th.re.test(t)) return th.k; return 'none'; }

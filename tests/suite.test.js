@@ -155,3 +155,14 @@ test('Outbound workbench-style funnel is not in the suite; suite pieces: email i
   assert.equal(r.cpcM, 25000 * 400 + 14000 * 300); assert.equal(r.en, 'No answer / voicemail'); assert.equal(r.ja, '不在・留守番電話');
   assert.equal(r.rmOb, 14); assert.equal(r.rmTm, 4); assert.match(r.gridOb, /OJT/);
 });
+test('Outbound VOC: timeshare inquiries reach their rows; outbound-only rules leave other industries alone', () => {
+  const r = ev(`(() => { const n = (ind, s, rv = '') => { const c = blankCase(ind), i = vocReasonIdx(s, rv, c.reasons.rows); return i >= 0 ? c.reasons.rows[i].n : ''; };
+    return {cool: n('tsob', '先週の説明会で契約したが、クーリング・オフの手続きを知りたい。'), purpose: n('tsob', '宿泊の案内だと思ったら販売の説明会だった。販売目的だと最初に言ってほしかった。'),
+      wrong: n('tsob', '知らない人あての電話がかかってきた。番号違いだと思う。'), member: n('tsob', '会員権のポイント制の仕組みを知りたい。'), back: n('tsob', '知らない番号から着信があったので折り返した。'),
+      recall: n('tsob', '日中は出られない。19時以降にかけ直してほしい。'), decline: n('tsob', 'Webで資料請求をしたが、もう必要ない。'), rv: n('tsob', '', '再架電の希望'),
+      insCool: n('ins', 'クーリング・オフしたい。'), ecPoint: n('ec', 'ポイントが使えない。'), ecRecall: n('ec', '注文をキャンセルしたい。夕方に電話してほしい。')}; })()`);
+  assert.equal(r.cool, '架電停止の依頼・苦情'); assert.equal(r.purpose, '架電停止の依頼・苦情');
+  assert.equal(r.wrong, '番号が使われていない・誤り'); assert.equal(r.member, '折り返し・問い合わせの受電'); assert.equal(r.back, '折り返し・問い合わせの受電');
+  assert.equal(r.recall, '検討中・かけ直しの約束'); assert.equal(r.decline, '断られた（関心なし・時間がない）'); assert.equal(r.rv, '検討中・かけ直しの約束');
+  assert.equal(r.insCool, '解約・減額'); assert.equal(r.ecPoint, '支払い・請求'); assert.equal(r.ecRecall, '注文の変更・キャンセル');
+});
