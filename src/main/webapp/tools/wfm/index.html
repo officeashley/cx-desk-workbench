@@ -1084,7 +1084,7 @@ const roleOf=p=>p.li==='SV'?'SV':p.li==='LD'?LG('リーダー','Leader'):p.sme?'
 const clsOf=p=>p.li==='SV'?'sv':p.li==='LD'?'ld':p.sme?'sme':String(p.band);
 
 function viewNeed(root){
-  {const sp=suitePlanPanel();if(sp)root.append(sp);}
+  {const sb=suiteSeedBanner();if(sb)root.append(sb);const sp=suitePlanPanel();if(sp)root.append(sp);}
   const nS=R.nS,sf=S.seasons[S.season]||1;
   const seasonName={normal:'通常期',peak:'繁忙期',low:'閑散期'}[S.season];
   const p1=panel('曜日×時間帯の必要人数',LG('席にいるべきエージェントの実人数（30分ごと・成熟度と欠勤の見込み込み）。'+seasonName+'（×'+sf+'）','Agents who need to be in their seats (per 30 minutes, including proficiency and expected absence). '+tr(seasonName)+' (×'+sf+')'));
@@ -1842,6 +1842,16 @@ function suiteSeed(inp) {
     return st;
   }
   return null;
+}
+/* the suite case's industry changed after this plan was made: offer that industry's queues and hours */
+function suiteSeedBanner() {
+  const sc = suiteCaseOf(); if (!sc || !sc.case || !WS) return null; const w = curWS(), ind = sc.case.industry;
+  if (!w || w.suiteCase !== sc.caseId || w.indSeed === ind || w.indSkip === ind) return null; const seed = suiteSeed(sc); if (!seed) return null;
+  const nm = String(sc.case.industryName || '').slice(0, 40);
+  return h('div', {class: 'panel', style: 'border-color:var(--amber, #f2b14c)'}, h('h3', null, LG('業種の初期設定', 'Industry setup')),
+    h('p', {class: 'cap'}, LG('スイートの案件の業種が「' + nm + '」になっています。この業種のキュー（' + seed.queues.map(q => q.name).join('・') + '）と営業時間（' + seed.open + ':00〜' + seed.close + ':00）に入れ替えますか。メンバーはそのまま残ります。', 'The suite case is now “' + nm + '”. Replace queues (' + seed.queues.map(q => tr(q.name)).join(', ') + ') and hours (' + seed.open + ':00–' + seed.close + ':00) with this industry’s setup? Members stay.')),
+    h('div', {class: 'row'}, h('button', {type: 'button', class: 'btn small primary', onclick: () => { const ids = seed.queues.map(q => q.id); S.open = seed.open; S.close = seed.close; S.queues = seed.queues; S.shrink = seed.shrink; S.members.forEach(m => { m.sk = (m.sk || []).filter(x => ids.indexOf(x) >= 0); if (!m.sk.length) m.sk = [ids[0]]; }); w.indSeed = ind; editQ = 0; hmQ = -1; save(); wsPersist(); renderSettings(); recalc(); renderView(); }}, LG('この業種の設定に入れ替える', 'Use this industry’s setup')),
+      h('button', {type: 'button', class: 'btn small', onclick: () => { w.indSkip = ind; wsPersist(); renderView(); }}, LG('このまま', 'Keep as is'))));
 }
 /* the suite's outbound plan, shown on the staffing tab */
 function suitePlanPanel() {

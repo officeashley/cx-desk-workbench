@@ -218,7 +218,24 @@ const TPL = {
     th: {aht: {dir: 'rel', good: 15, warn: 30}, attr: {dir: 'lo', good: 35, warn: 50}},
     tgt: {dph: 25, conn: 30, rpc: 20, conv: 12, show: 70, close: 15, cpa: 10000, aht: 5, cmpl: 1, qa: 98, occ: 85, adh: 90, abs: 5, attr: 40, ret90: 75, sme: 5},
     hours: '11:00-20:00',
-    lbl: {title: ['架電の効率化と売上の試算', 'Dialing efficiency & revenue'], reason: ['架電の結果（1件の架電ごと）', 'Call outcome (per dial)'], vol: ['月間の架電数', 'Monthly dials'], fd: ['ムダ', 'Waste'],
+    grid: [{n: 'OJT 1週目（同席・ロールプレイ）', hrs: 3, cnt: 60, gap: 5}, {n: 'OJT 2週目（宿泊者・会員のリストだけ）', hrs: 5, cnt: 100, gap: 4}, {n: '修了判定（ルール順守の評価が合格）', hrs: 6, cnt: 130, gap: 3}, {n: '延長', hrs: 6, cnt: 130, gap: 3}],
+    rmap: [
+      {ph: 30, ja: 'リスト別・時間帯別の歩留まり（接続・本人接続・アポ・来場）を日次で見える化する', en: 'Daily view of yield by list and hour (connect, right-party, appointment, show)'},
+      {ph: 30, ja: '録音を聞き、名乗り・勧誘目的の明示・再勧誘をしていないかを全員分確かめる', en: 'Listen to calls for everyone: name and purpose stated, no re-solicitation'},
+      {ph: 30, ja: '架電停止の依頼を、その日のうちに架電禁止リストへ反映する', en: 'Add stop-call requests to the do-not-call list the same day'},
+      {ph: 30, ja: '外部リストの入手元と利用目的を確かめ、説明できないリストを止める', en: 'Check sources and purpose of external lists; stop any you cannot explain'},
+      {ph: 30, ja: 'アポの定義（本人の関心・日程・同伴者・参加条件）をそろえる', en: 'One appointment definition (interest, date, companions, eligibility)'},
+      {ph: 30, ja: 'RTA担当を1名置き、アポのペースを2時間ごとに確認する', en: 'One RTA owner checks appointment pace every two hours'},
+      {ph: 60, ja: '来場前日・前々日の確認連絡を始める', en: 'Start confirmation calls one and two days before visits'},
+      {ph: 60, ja: 'つながる時間帯（夕方・週末）に人を厚くするシフトに組み替える', en: 'Shift staffing toward reachable hours (evenings, weekends)'},
+      {ph: 60, ja: '断り文句のロールプレイと、上位者の通話の共有を週次で行う', en: 'Weekly objection role-plays and top-performer call sharing'},
+      {ph: 60, ja: '評価とインセンティブを、来場・成約まで通して見直す', en: 'Rework reviews and incentives through to visits and closes'},
+      {ph: 90, ja: '予測発信（ダイヤラー）と留守電の自動判定を比較し、試験導入する', en: 'Compare and pilot a predictive dialer with voicemail detection'},
+      {ph: 90, ja: '研修体系（最初の15秒・断りへの対応・ルール順守）とSME制度を整える', en: 'Build the curriculum (first 15 seconds, objections, compliance) and an SME program'},
+      {ph: 90, ja: '90日目の効果測定（来場率・1アポあたりの費用・苦情）をもとに経営と話す', en: 'Review day-90 results (show rate, cost per appointment, complaints) with leadership'},
+      {ph: 90, ja: '月次レビュー（MBR）と次の四半期の計画', en: 'Monthly review and next-quarter plan'}],
+    lbl: {gH: [['架電時間/日', 'Dial hrs/day'], ['架電数/日', 'Dials/day'], ['アポ率の差の上限', 'Max appt-rate gap']], gNote: ['段階ごとに、1日の架電時間・架電数・既存メンバーとのアポ率の差の上限を決めます。修了判定では、ルール順守（名乗り・勧誘目的の明示・再勧誘しない）の評価も合格にします。', 'Per phase: daily dialing hours, dials and the maximum appointment-rate gap vs tenured staff. Graduation also requires passing the compliance review (name and purpose stated, no re-solicitation).'],
+      title: ['架電の効率化と売上の試算', 'Dialing efficiency & revenue'], reason: ['架電の結果（1件の架電ごと）', 'Call outcome (per dial)'], vol: ['月間の架電数', 'Monthly dials'], fd: ['ムダ', 'Waste'],
       fdNote: ['アポにつながらない架電（不在・不通など）に使っている時間の割合。人を増やす前に、ダイヤラーとリストの精査で減らす。', 'Share of agent time on dials that cannot lead to an appointment (no answer, invalid numbers). Cut it with a dialer and list hygiene before adding staff.']},
     /* share of dials %, handling minutes per dial (incl. wrap-up), wasted time, lever. Starting guides for a mix of cold, inquiry and hotel-guest lists */
     reasons: [
@@ -228,7 +245,14 @@ const TPL = {
     lists: [['外部リスト（コールド）', 50, 12, 6, 55], ['資料請求・Web問い合わせ', 30, 35, 20, 70], ['宿泊者・ホテル会員', 20, 30, 15, 75]],
     note: '電話勧誘販売として特定商取引法の対象。勧誘の前に事業者名・担当者名・勧誘の目的（タイムシェアを販売する説明会への招待であること）を告げ、断られたら再勧誘しない（その日のうちに架電禁止リストへ）。宿泊特典だけを強調して販売目的を伏せると「勧誘目的の不明示」になる。契約にはクーリング・オフ（8日間）と書面交付の義務がある。日本には電話勧誘の拒否登録制度（Do Not Call）がまだないので、自社の架電禁止リストの管理が要。', noteEn: 'Outbound sales calls fall under Japan\'s Act on Specified Commercial Transactions (telephone solicitation). Before pitching, state the company, your name and the purpose (an invitation to a presentation that sells timeshares); after a refusal, do not call again (add the number to the do-not-call list the same day). Stressing only the free stay while hiding the sales purpose counts as not stating the purpose. Contracts carry an 8-day cooling-off period and written-document duties. Japan has no national Do Not Call registry yet, so your own do-not-call list is essential.',
     ai: 'アウトバウンド（電話勧誘）のセンター。商材は富裕層向けのタイムシェア（バケーション・オーナーシップ）。電話の目的は「宿泊体験＋説明会」の予約（アポ）で、契約は説明会の場で行う。リストは外部リスト（コールド）・資料請求やWeb問い合わせ・宿泊者やホテル会員の3種類で、つながりやすさとアポ率が大きく違う。見るKPIは、1時間あたりの架電数、接続率、本人接続率、アポ獲得率、来場率、成約率、1アポあたりの費用、苦情・架電停止の依頼率、勧誘ルールの順守率。売上はアポの数より来場と成約で決まるので、アポの質（本人の関心・日程・同伴者の確認）と来場までのフォローを重視する。インバウンドの指標（サービスレベル・放棄率）はこのセンターには当てはまらない。特定商取引法（電話勧誘販売：氏名・勧誘目的の明示、再勧誘の禁止、不実告知・威迫困惑の禁止、書面交付、クーリング・オフ8日間）と個人情報保護法（リストの入手元と利用目的）を守る前提で提案し、違反につながる打ち手（目的を伏せた誘い文句、断った人への再架電、過度な特典での誘引）は出さない。'},
-  temu: {ja: '越境EC：TEMUのカスタマーサービス（電話・メール）', en: 'Cross-border e-commerce: Temu customer service (phone & email)', email: true, head: ['sl', 'erl', 'aht', 'fcr', 'csat', 'attr'],
+  temu: {ja: '越境EC：TEMUのカスタマーサービス（電話・メール）', en: 'Cross-border e-commerce: Temu customer service (phone & email)', email: true,
+    grid: [{n: 'OJT 1週目（電話・配送と返品だけ）', hrs: 4, cnt: 40, gap: 10}, {n: 'OJT 2週目（電話＋メール）', hrs: 5, cnt: 55, gap: 7}, {n: '修了判定（ポリシーの確認テスト合格）', hrs: 6, cnt: 70, gap: 7}, {n: '延長', hrs: 6, cnt: 70, gap: 7}],
+    lbl: {gH: [['応対時間/日', 'Hrs/day'], ['件数（電話＋メール）', 'Contacts (phone + email)'], ['品質差の上限', 'Max gap']], gNote: ['段階ごとに、1日の応対時間・件数（電話とメールの合計）・既存メンバーとの品質差の上限を決めます。修了判定では、返品・返金・補償のポリシーの確認テストも合格にします。', 'Per phase: daily handling hours, contacts (phone + email) and the max quality gap vs tenured staff. Graduation also requires passing the return / refund / compensation policy quiz.']},
+    rmapAdd: [
+      {ph: 30, ja: 'メールの受付から返信までの期限と、期限切れの件数を毎日見る', en: 'Track the email reply deadline and overdue count daily'},
+      {ph: 60, ja: '返品・返金・補償の条件を1か所にまとめ、変更を当日共有する', en: 'One source for return, refund and compensation rules, shared the day they change'},
+      {ph: 60, ja: 'メールのテンプレートを、結論先頭・手順番号・期日の型にそろえる', en: 'Email templates: answer first, numbered steps, dates'},
+      {ph: 90, ja: '生成AIによるメールの下書きを1チームで試験導入する', en: 'Pilot generative-AI email drafts with one team'}], head: ['sl', 'erl', 'aht', 'fcr', 'csat', 'attr'],
     th: {aht: {dir: 'rel', good: 15, warn: 30}},
     tgt: {sl: 80, aban: 5, aht: 7, fcr: 70, rcr: 15, tr: 5, csat: 75, occ: 85, adh: 90, abs: 5, attr: 35, ret90: 80, sme: 5, hold: 60, erl: 90, bl: 20},
     lever: ALEX_LEVER,
@@ -261,6 +285,18 @@ const DEMO_SHIFTS = `name,date,start,end,break_min
 高橋,2027-01-05,09:00,18:00,45
 高橋,2027-01-06,09:00,18:00,60`;
 
+/* English names for the template reasons and lists (shown in English mode; the stored names stay as entered) */
+const RN_EN = {'給付金・保険金の請求': 'Benefit & claim requests', '契約内容の確認': 'Policy questions', '住所・名義などの変更': 'Address / name changes', '保険料の支払い': 'Premium payments', '解約・減額': 'Cancellation / reduction',
+  '書類の再送・届かない（状況確認を含む）': 'Document resends / not received (incl. status)', '見直しの相談': 'Coverage review', '苦情': 'Complaints', '配送・状況確認': 'Delivery & status', '注文の変更・キャンセル': 'Order changes & cancellations',
+  '返品・返金': 'Returns & refunds', '商品の使い方・仕様': 'Product use & specs', '支払い・請求': 'Payments & billing', '不具合・初期不良': 'Defects / DOA', 'ログイン・アカウント': 'Login & account', '使い方': 'How-to',
+  '不具合・障害': 'Bugs & outages', '請求・契約': 'Billing & contract', '設定・連携': 'Setup & integrations', '解約': 'Cancellation', '不在・留守番電話': 'No answer / voicemail', '番号が使われていない・誤り': 'Invalid / wrong number',
+  '本人以外が出た（家族・受付）': 'Someone else answered (family, front desk)', '断られた（関心なし・時間がない）': 'Declined (not interested / no time)', '検討中・かけ直しの約束': 'Considering / callback promised',
+  'アポ獲得（宿泊体験＋説明会）': 'Appointment booked (stay + presentation)', '架電停止の依頼・苦情': 'Stop-call request / complaint', '折り返し・問い合わせの受電': 'Callbacks & inbound inquiries',
+  '外部リスト（コールド）': 'External list (cold)', '資料請求・Web問い合わせ': 'Brochure / web inquiries', '宿泊者・ホテル会員': 'Hotel guests & members', '配送状況・遅れ（追跡）': 'Delivery status & delays (tracking)',
+  '未着・配達済みなのに届かない': 'Missing / delivered but not received', '返品・返金（手続き・返金の時期）': 'Returns & refunds (process, timing)', '商品の不足・違う商品・破損・品質': 'Missing parts, wrong item, damage, quality',
+  '注文のキャンセル・変更': 'Order cancellations & changes', '支払い・不明な請求・Temuクレジット・クーポン': 'Payments, unknown charges, Temu credit, coupons', '差額返金・遅配補償': 'Price adjustment & late-delivery credit',
+  'アカウント・ログイン・個人情報': 'Account, login & personal data', '不審なメール・SMS・電話の確認': 'Checking suspicious emails, texts or calls', '状況確認': 'Status checks', '手続き・変更': 'Procedures & changes',
+  '問い合わせ・相談': 'Questions & advice', '不具合・苦情': 'Defects & complaints', 'その他': 'Other', 'その他（VOCで分類できない）': 'Other (unclassified in VOC)'};
 function blankCase(ind = 'gen') {
   const T = TPL[ind] || TPL.gen;
   return {
@@ -272,8 +308,8 @@ function blankCase(ind = 'gen') {
     ob: {deal: 3000000, stay: 40000, other: 0, lists: (T.lists || []).map(l => ({n: l[0], sh: l[1], rpc: l[2], conv: l[3], show: l[4]})), tgtA: null, appt: null, dials: null, conn: null, rpc: null, login: null, plan: null, slot: '15:00', log: []},
     reasons: {scn: 1, rows: T.reasons.map(r => ({n: r[0], sh: r[1], aht: r[2], fd: r[3], lv: r[4], dfl: null, cut: null})), inv: {}},
     rta: {cur: {slot: '10:30', fc: null, act: null, plan: null, login: null, avail: null, q: null, wait: null, slI: null, acw: null}, log: []},
-    ppl: {tab: 'train', grid: clone(PB_DEFAULT.grid), batches: [], why: [], cost: {hc: null, attr: null, rec: 400000, wk: 2, wage: 1580, trn: 30, trnRate: 3000, ramp: 3, loss: 35, vac: 50000}, shifts: '', vari: false, mlim: 45},
-    bpo: {ft: null, fte: 300000, svr: 10, svc: 400000, fac: 40000, seats: null, hr: 2200, hrs: 160, seat: 350000, cpc: 400, vol: null, mgmt: 0, init: 2000000, part: 15,
+    ppl: {tab: 'train', grid: clone(T.grid || PB_DEFAULT.grid), batches: [], why: [], cost: {hc: null, attr: null, rec: 400000, wk: 2, wage: 1580, trn: 30, trnRate: 3000, ramp: 3, loss: 35, vac: 50000}, shifts: '', vari: false, mlim: 45},
+    bpo: {ft: null, fte: 300000, svr: 10, svc: 400000, fac: 40000, seats: null, hr: 2200, hrs: 160, seat: 350000, cpc: 400, vol: null, evol: null, ecpc: 300, mgmt: 0, init: 2000000, part: 15,
       sla: {}, vend: [{n: 'A社', s: [3, 3, 3, 3, 3]}, {n: 'B社', s: [3, 3, 3, 3, 3]}, {n: 'C社', s: [3, 3, 3, 3, 3]}]},
     imp: {metric: 'sl', start: 8, win: 8, data: {}},
     rep: {type: 'qbr', period: '', org: '', hi: '', lo: '', plan: '', eng: '', risks: '', exec: ''},
@@ -332,7 +368,7 @@ const demoStart = (days = 38) => { const d = new Date(); d.setDate(d.getDate() -
 const demoWk = i => 'W' + String(i + 1).padStart(2, '0');
 function demoCaseOb(id) {
   const c = blankCase('tsob');
-  Object.assign(c, {id: id || c.id, name: 'Yホテルズ バケーションクラブ（架空）', demo: true, seats: 40, hc: 48, hours: '11:00-20:00', temp: false, start: demoStart()});
+  Object.assign(c, {id: id || c.id, demoV: 2, name: 'Yホテルズ バケーションクラブ（架空）', demo: true, seats: 40, hc: 48, hours: '11:00-20:00', temp: false, start: demoStart()});
   c.kpi.base = {dph: 16.5, conn: 25, rpc: 14.5, conv: 8.2, show: 57, close: 10.5, cpa: 12500, aht: 5.4, cmpl: 2.8, qa: 89, occ: 76, adh: 79, abs: 9, attr: 62, ret90: 55, sme: 11};
   c.kpi.cur = {dph: 21.8, conn: 28.5, rpc: 17.6, conv: 10.4, show: 65, close: 12.8, cpa: 8800, aht: 5.1, cmpl: 1.5, qa: 95.2, occ: 83, adh: 86, abs: 6.8, attr: 54, ret90: 66, sme: 8};
   c.vol = {month: 98000, agents: 38, days: 22, shrink: 25, occT: 85, hpf: 160, fte: 350000, slSec: 20};
@@ -363,20 +399,20 @@ function demoCaseOb(id) {
 }
 function demoCaseTemu(id) {
   const c = blankCase('temu');
-  Object.assign(c, {id: id || c.id, name: 'T社 越境ECマーケットプレイス（架空）', demo: true, seats: 70, hc: 86, hours: '9:00-20:00', temp: true, start: demoStart()});
+  Object.assign(c, {id: id || c.id, demoV: 2, name: 'T社 越境ECマーケットプレイス（架空）', demo: true, seats: 70, hc: 86, hours: '9:00-20:00', temp: true, start: demoStart()});
   c.kpi.base = {sl: 52, aban: 14, aht: 7.4, fcr: 58, rcr: 26, tr: 11, csat: 63, occ: 90, adh: 80, abs: 8, attr: 48, ret90: 66, sme: 10, tqbq: 14, qacs: .2, hold: 95, erl: 71, bl: 640};
   c.kpi.cur = {sl: 68, aban: 8.5, aht: 6.9, fcr: 64, rcr: 21, tr: 9, csat: 69, occ: 87, adh: 85, abs: 6.9, attr: 44, ret90: 72, sme: 8, tqbq: 11, qacs: .29, hold: 80, erl: 84, bl: 180};
   c.vol = {month: 46000, agents: 74, days: 22, shrink: 30, occT: 85, hpf: 160, fte: 300000, slSec: 20};
   c.rmap = {0: true, 1: true, 2: true, 3: true, 4: true, 6: true};
   c.notes = 'クライアント（CS部門長）より：セールの翌週に配送の問い合わせが急増し、電話がつながらない。メールの未返信が600件を超えた。返品・返金の案内が人によって違うという苦情がある。生成AIでメールの下書きを作りたい。';
   c.itv = '【SV・Aさん】セールの翌週は「いつ届くか」の電話が倍になる。追跡画面を見れば分かる内容がほとんど。\n【オペレーター・Bさん】返品の条件（期限・送料）が変わったことを、お客さまから聞いて知ることがある。\n【メール担当・Cさん】1件に何往復もかかる。テンプレートが古い。\n【新人・Dさん】「配達済みなのに届かない」の調査の進め方が人によって違う。\n【QA・Eさん】不審なSMSの問い合わせに、公式の確認方法を案内できていない人がいる。';
-  Object.assign(c.rta.cur, {slot: '11:00', fc: 210, act: 248, plan: 58, login: 52, avail: 1, q: 31, wait: 165, slI: 44, acw: 6});
+  Object.assign(c.rta.cur, {slot: '11:00', fc: 210, act: 248, plan: 58, login: 52, avail: 1, q: 31, wait: 165, slI: 44, acw: 6, mq: 420, mOver: 60, mIn: 75, mAg: 8, mAht: 7});
   c.rta.log = [{t: '10:00', fc: 190, act: 205, login: 50, q: 12, slI: 66, lv: 'warn'}, {t: '10:30', fc: 200, act: 236, login: 51, q: 22, slI: 51, lv: 'bad'}];
   c.ppl.batches = [{n: '第1期', hired: 16, active: 10, fpy: 6, spy: 3}, {n: '第2期', hired: 12, active: 8, fpy: 5, spy: 2}, {n: '第3期', hired: 18, active: 15, fpy: 10, spy: 3}, {n: '第4期', hired: 14, active: 13, fpy: 9, spy: 2}];
   c.ppl.why = [{n: '問い合わせの多さ・忙しさ', c: 6}, {n: '苦情・強い言葉', c: 4}, {n: 'より良い機会', c: 4}, {n: 'ポリシーの変更が多い', c: 3}, {n: 'シフト・働き方', c: 2}, {n: '家庭の事情', c: 1}];
   Object.assign(c.ppl.cost, {hc: 74, attr: 44});
   c.ppl.shifts = DEMO_SHIFTS;
-  Object.assign(c.bpo, {ft: 60, seats: 55, vol: 39000});
+  Object.assign(c.bpo, {ft: 60, seats: 55, vol: 25000, evol: 14000, ecpc: 300});
   c.bpo.vend = [{n: 'A社（大手BPO）', s: [4, 4, 4, 3, 3]}, {n: 'B社（多言語に強い）', s: [3, 3, 4, 4, 3]}, {n: 'C社（EC特化）', s: [5, 4, 3, 3, 4]}];
   const sl = [51, 53, 50, 52, 49, 54, 52, 50, 57, 60, 62, 64, 66, 67, 69, 70], slp = [52, 54, 51, 52, 50, 55, 53, 51, 62, 66, 69, 71, 73, 74, 76, 77], slc = [50, 52, 49, 51, 48, 53, 51, 49, 52, 54, 55, 57, 58, 59, 61, 62];
   const erl = [70, 72, 69, 71, 70, 73, 72, 71, 76, 79, 82, 84, 85, 86, 87, 88], bl = [620, 650, 700, 640, 610, 680, 660, 640, 520, 430, 350, 300, 250, 210, 190, 170], aht = [7.5, 7.4, 7.6, 7.4, 7.3, 7.5, 7.4, 7.4, 7.2, 7.1, 7.0, 6.9, 6.9, 6.8, 6.8, 6.7];

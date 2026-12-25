@@ -8,6 +8,8 @@ function normCase(c) {
   for (const k of Object.keys(b)) if (c[k] === undefined) c[k] = b[k];
   ['kpi', 'vol', 'reasons', 'rta', 'ppl', 'bpo', 'imp', 'rep'].forEach(k => { for (const kk of Object.keys(b[k])) if (c[k][kk] === undefined) c[k][kk] = b[k][kk]; });
   ['base', 'cur', 'tgt'].forEach(k => { c.kpi[k] = c.kpi[k] || {}; });
+  /* demos added before 1.12: email intraday, email outsourcing and the industry training grid */
+  if ((c.id === 'demo-tsob' || c.id === 'demo-temu') && (c.demoV || 1) < 2) { const T = TPL[c.industry]; if (T?.grid) c.ppl.grid = clone(T.grid); if (c.id === 'demo-temu') { Object.assign(c.rta.cur, {mq: 420, mOver: 60, mIn: 75, mAg: 8, mAht: 7}); Object.assign(c.bpo, {vol: 25000, evol: 14000, ecpc: 300}); } c.demoV = 2; }
   c.sum = c.sum || {}; c.rmap = c.rmap || {}; if (c.temp === undefined) c.temp = c.industry === 'ins'; if (typeof pmState === 'function') { pmState(c); if (c.demo && !c.pmSeeded && !c.pm.tasks.length) pmDemo(c); }
   /* replace untouched old placeholders with the values confirmed on 2026-12-22 */
   const bp = c.bpo; if (bp.hr === 3600 && bp.seat === 650000 && bp.cpc === 1000) Object.assign(bp, {hr: 2200, seat: 350000, cpc: 400});

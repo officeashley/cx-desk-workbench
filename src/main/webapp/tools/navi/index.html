@@ -989,7 +989,7 @@ let lastTab=null;
 function render(){
   const y=window.scrollY,same=lastTab===tab;lastTab=tab;
   updatePH();renderLang();renderHead();renderStatus();renderSteps();
-  const v=$('#view');v.textContent='';demoSeedCheck();demoBar(v);emptyBar(v);
+  const v=$('#view');v.textContent='';demoSeedCheck();demoBar(v);emptyBar(v);indBar(v);
   ({jd:viewJD,data:viewData,dash:viewDash,corr:viewCorr,drivers:viewDrv,trade:viewTrade,issues:viewIssues,plan:viewPlan,tasks:viewTasks,risks:viewRisks,centers:viewCenters,report:viewReport}[tab]||viewJD)(v);
   if(tab==='tasks'||tab==='risks')restoreFocus();
   window.scrollTo(0,same?y:0);
@@ -2777,6 +2777,15 @@ function demoSeedCheck(){
     if(!R.ro)rSuggest().slice(0,5).forEach((x,i)=>{rAddTpl(x.t);if(i===1||i===4){const r=R.list.find(y=>y.src==='rt-'+x.t.id&&inWS(y)&&(y.jd||'')===(S.jdId||''));if(r){r.status=i===1?'watch':'closed';rSave(r);}}});
   }catch(e){}
 }
+/* the suite case's industry changed after this center was made: offer that industry's JD and issues */
+function indBar(v){
+  if(!WS||tab==='centers')return;let sc=null;try{sc=SUITE;}catch(e){}if(!sc||!sc.case)return;const w=curWS(),ind=sc.case.industry;if(!w||w.suiteCase!==sc.caseId||!IND_JD[ind]||w.indSkip===ind)return;
+  const d0=IND_JD[ind],d=LANG==='en'&&d0.en?d0.en:d0;if(S.jds.some(j=>j.title===d0.title||(d0.en&&j.title===d0.en.title))){if(w.indSeen!==ind){w.indSeen=ind;wsPersist();}return;}
+  if(!S.jds.length)return;/* an empty center gets it on its own */
+  v.append(h('div',{class:'demobar',role:'note'},h('b',null,LG('業種','Industry')),h('span',null,LG('スイートの案件の業種が「'+String(sc.case.industryName||'').slice(0,40)+'」になっています。この業種のJDを追加して、課題を選び直しますか（今のJD・タスク・リスクは残ります）。','The suite case is now “'+String(sc.case.industryName||'').slice(0,40)+'”. Add this industry’s JD and re-pick issues? (Current JDs, tasks and risks stay.)')),
+    h('button',{type:'button',class:'btn small primary',onclick:()=>{const j=newJD(d.text,d.title);S.jds.push(j);switchJD(j.id,true);autoPick();w.indSeen=ind;wsPersist();save();render();}},LG('この業種のJDを追加','Add this industry’s JD')),
+    h('button',{type:'button',class:'btn small ghost',onclick:()=>{w.indSkip=ind;wsPersist();render();}},LG('このまま','Keep as is'))));
+}
 function emptyBar(v){
   if(!WS||tab==='centers')return;const w=curWS();if(!w||w.demo||!wsEmpty())return;
   v.append(h('div',{class:'demobar',role:'note'},h('b',null,LG('空','Empty')),h('span',null,LG('このセンターはまだ空です。ダミーデータ（JD・実績・名簿・KPI・課題・タスク・リスク）を一式入れると、すべての画面をすぐに試せます。','This center is empty. Add a full set of dummy data (JD, volume, roster, KPIs, issues, tasks, risks) to try every screen right away.')),
@@ -2840,6 +2849,7 @@ function suiteLink(inp) {
       if (inp.case?.demo && typeof fillDemo === 'function') { w.demo = true; w.seed = 1; fillDemo(); }
       else if (IND_JD[inp.case?.industry] && !S.jds.length) { const d0 = IND_JD[inp.case.industry], d = LANG === 'en' && d0.en ? d0.en : d0, j = newJD(d.text, d.title); S.jds.push(j); switchJD(j.id, true); autoPick(); save(); } /* start from a job description for the industry */
     } else if (WS.cur !== w.id) wsSwitch(w.id);
+    { const ind = inp.case?.industry; if (IND_JD[ind] && !S.jds.length && !w.demo) { const d0 = IND_JD[ind], d = LANG === 'en' && d0.en ? d0.en : d0, j = newJD(d.text, d.title); S.jds.push(j); switchJD(j.id, true); autoPick(); w.indSeen = ind; save(); } } /* an empty center picks up the case's industry */
     if (typeof render === 'function') render();
     suiteEmitSoon();
   } catch (e) {}

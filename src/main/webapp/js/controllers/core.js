@@ -51,7 +51,7 @@ function cin(p, o = {}) {
   const v = dget(C, p), lab = o.lab ? ` aria-label="${esc(o.lab)}"` : '';
   if (o.t === 'chk') return `<input type="checkbox" data-k="${p}" data-t="chk"${v ? ' checked' : ''}${lab} style="width:20px;height:20px;flex:none;accent-color:var(--acc)">`;
   if (o.t === 'sel') return `<select data-k="${p}"${lab}>${o.opts.map(([k, l]) => `<option value="${esc(k)}"${String(v) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  return `<input type="${o.t === 'date' ? 'date' : 'text'}" data-k="${p}"${o.t === 'num' ? ' inputmode="decimal" data-t="num"' : ''} value="${esc(v ?? '')}"${lab} style="${o.w ? 'width:' + o.w : ''}">`;
+  return `<input type="${o.t === 'date' ? 'date' : 'text'}" data-k="${p}"${o.t === 'num' ? ' inputmode="decimal" data-t="num"' : ''} value="${esc((o.tr ? rn(v) : v) ?? '')}"${lab} style="${o.w ? 'width:' + o.w : ''}">`;
 }
 function onField(e) {
   const t = e.target; if (!t.dataset || !t.dataset.k || !C) return;
@@ -89,6 +89,10 @@ const isOb = (c = C) => !!indT(c).ob;
 const kset = (c = C) => { const T = indT(c); return T.kpis ? T.kpis.map(kdef) : KPI_DEF.filter(d => !d.x || (d.x === 'em' && T.email)); };
 const kkeys = (c = C) => kset(c).map(d => d.k);
 const lbl = (k, ja, en, c = C) => { const v = indT(c).lbl?.[k]; return v ? L(v[0], v[1]) : L(ja, en); };
+/* a template name shown in English mode (names the user typed stay as typed) */
+const rn = n => LANG === 'en' && typeof RN_EN !== 'undefined' && RN_EN[n] ? RN_EN[n] : n;
+/* the 30/60/90-day list: an industry may replace the playbook's list (keys i0..) or add to it (keys x0..) */
+const rmapOf = (c = C) => { const T = indT(c); return T.rmap ? T.rmap.map((r, i) => ({...r, i: 'i' + i})) : ST.pb.rmap.map((r, i) => ({...r, i})).concat((T.rmapAdd || []).map((r, i) => ({...r, i: 'x' + i}))); };
 const kval = (k, v) => { const d = kdef(k); if (!isFinite(v)) return '–'; return fx(v, d.d ?? (d.u === '%' ? 1 : 1)) + (d.u ? (d.u === '%' ? '%' : ' ' + L(d.u, d.ue || d.u)) : ''); };
 
 /* ---------- UI helpers ---------- */

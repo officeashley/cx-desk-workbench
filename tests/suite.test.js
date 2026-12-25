@@ -136,3 +136,22 @@ test('Demo cases: timeshare and Temu demos are complete and internally consisten
   assert.ok(r.obKeys && r.tmKeys, 'every demo KPI is one the industry shows');
   assert.equal(r.imp, 'show,conv,cmpl|sl,erl,bl,aht'); assert.equal(r.dlg, 'functionfunction');
 });
+test('Email cases: replies within 24 hours and overdue backlog; phone FCR leaves email out; large exports do not overflow', () => {
+  const r = ev(`(() => { const H = 36e5, t0 = Date.UTC(2026, 11, 1, 0, 0), mk = (dt, origin, endH, open, fcr) => ({t: t0 + dt * H, q: origin, em: /メール|web/i.test(origin) ? 1 : undefined, e: endH == null ? NaN : t0 + (dt + endH) * H, open: open ? 1 : 0, res: endH == null ? NaN : endH, fcr: /メール|web/i.test(origin) ? NaN : fcr});
+    const recs = [mk(0, 'メール', 2), mk(1, 'メール', 30), mk(2, 'Web', null, 1), mk(70, 'メール', null, 1), mk(3, '電話', 0.1, 0, 1), mk(4, '電話', 5, 0, 0), mk(72, '電話', 0.1, 0, 1)];
+    const a = sfAggregate(recs, 'case', 20); const big = []; for (let i = 0; i < 200000; i++) big.push({t: t0 + i * 1000, q: 'x', ans: 1, w: 5, aht: 300});
+    const b = sfAggregate(big, 'voice', 20);
+    return {erl: a.sum.erl, bl: a.sum.bl, fcr: a.sum.fcr, bigN: b.sum.n}; })()`);
+  // email: 2h ok, 30h late, open & >24h old late, 2h-old open not yet due -> 1 of 3 on time
+  assert.ok(Math.abs(r.erl - 100 / 3) < 0.01, 'reply rate ' + r.erl);
+  assert.equal(r.bl, 1, 'one email still open past 24 hours at the end');
+  assert.ok(Math.abs(r.fcr - 200 / 3) < 0.01, 'FCR on phone cases only');
+  assert.equal(r.bigN, 200000);
+});
+test('Outbound workbench-style funnel is not in the suite; suite pieces: email intraday, BPO email cost, English names', () => {
+  const r = ev(`(() => { const t = demoCaseTemu('x'); normCase(t); const keep = C; C = t; const e = rtaEmEval(t), bp = bpoCalc(t), names = (LANG = 'en', rn('不在・留守番電話')), back = (LANG = 'ja', rn('不在・留守番電話')); C = keep;
+    return {need: e.need, lv: e.lv, cpcM: bp.cpcM, en: names, ja: back, rmOb: rmapOf(demoCaseOb('y')).length, rmTm: rmapOf(t).filter(x => String(x.i).startsWith('x')).length, gridOb: TPL.tsob.grid[0].n}; })()`);
+  assert.ok(r.need >= 15 && r.need <= 19, 'email agents needed to clear by close ' + r.need); assert.equal(r.lv, 'bad');
+  assert.equal(r.cpcM, 25000 * 400 + 14000 * 300); assert.equal(r.en, 'No answer / voicemail'); assert.equal(r.ja, '不在・留守番電話');
+  assert.equal(r.rmOb, 14); assert.equal(r.rmTm, 4); assert.match(r.gridOb, /OJT/);
+});

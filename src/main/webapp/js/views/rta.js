@@ -42,6 +42,34 @@ function rtaRes() {
     ${a.list.length ? `<ol style="padding-left:1.3em;margin:0">${a.list.map(x => `<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ol>` : `<p class="note">${L('しきい値の範囲内です。', 'Within thresholds.')}</p>`}
     <p class="note" style="margin-top:10px">${L('しきい値と打ち手の順番はプレイブック（E章）で変えられます。', 'Thresholds and action order live in the playbook.')}</p></div></div>`;
 }
+/* ---------- email alongside the phones (industries with email): backlog, overdue, capacity to clear by close ---------- */
+function rtaEmEval(c = C) {
+  const r = c.rta.cur, q = num(r.mq), over = num(r.mOver), inn = num(r.mIn), ag = num(r.mAg), aht = num(r.mAht) || 7, occ = (nz(c.vol.occT) || 85) / 100;
+  const [, h1] = String(c.hours || '9:00-18:00').split(/[-〜~]/).map(hm), now = hm(r.slot), rem = isFinite(h1) && isFinite(now) ? Math.max(0, (h1 - now) / 60) : NaN;
+  const cap = ag > 0 ? ag * 60 / aht * occ : 0, net = cap - (isFinite(inn) ? inn : 0), clear = q > 0 ? (net > 0 ? q / net : Infinity) : 0;
+  const th = thFor('bl') || {good: 20, warn: 100}, overLv = !isFinite(over) ? 'na' : over > th.warn ? 'bad' : over > th.good ? 'warn' : 'ok';
+  const clearLv = !isFinite(q) ? 'na' : !isFinite(rem) ? (clear === Infinity ? 'bad' : 'ok') : clear === Infinity ? 'bad' : clear > rem ? 'warn' : 'ok';
+  const need = isFinite(rem) && rem > 0 && isFinite(q) ? Math.ceil(((q || 0) + (isFinite(inn) ? inn : 0) * rem) * aht / 60 / rem / occ) : NaN;
+  const items = [
+    {k: 'mq', ja: '未返信のメール', en: 'Unanswered emails', v: isFinite(q) ? fx(q) + L('件', '') : '–', lv: clearLv},
+    {k: 'mOver', ja: 'うち期限切れ', en: 'Overdue', v: isFinite(over) ? fx(over) + L('件', '') : '–', lv: overLv},
+    {k: 'cap', ja: '1時間に返せる件数', en: 'Replies per hour', v: ag > 0 ? fx(cap) + L('件（受信 ', ' (incoming ') + (isFinite(inn) ? fx(inn) : '–') + L('件）', ')') : '–', lv: ag > 0 && isFinite(inn) ? (net > 0 ? 'ok' : 'bad') : 'na'},
+    {k: 'clear', ja: '未返信がなくなるまで', en: 'Time to clear', v: !isFinite(q) ? '–' : clear === Infinity ? L('このままでは減らない', 'not falling') : fx(clear, 1) + L('時間', ' h') + (isFinite(rem) ? L('（営業終了まで ', ' (until close ') + fx(rem, 1) + L('時間）', ' h)') : ''), lv: clearLv}];
+  const rank = {na: 0, ok: 1, warn: 2, bad: 3}, lv = items.reduce((a, i) => rank[i.lv] > rank[a] ? i.lv : a, 'na');
+  return {items, lv, need, gap: isFinite(need) && isFinite(ag) ? need - ag : NaN, rem};
+}
+const EM_ACTS = ['期限切れのメールから先に、古い順に返信する', 'テンプレートで返せる用件（配送状況・返品の手順など）をまとめて返す', '電話の待ちが少ない時間は、電話担当の一部をメールに回す', '同じ用件が多いときは、先回りの通知や一斉の案内で減らす', '今日中に返せない見込みなら、自動返信で返信の目安を伝える'];
+function rtaEmRes() {
+  const e = rtaEmEval(), ph = rtaEval(), phoneOk = ph.lv === 'ok' || (isFinite(ph.gap) && ph.gap < 0);
+  const acts = e.lv === 'ok' || e.lv === 'na' ? [] : EM_ACTS.map((a, i) => i === 2 ? (phoneOk ? a + (e.gap > 0 ? L(`（あと約${e.gap}人）`, ` (about ${e.gap} more)`) : '') : L('電話も足りないので、メールは期限切れの古い順だけに絞り、電話の山が過ぎたら戻す', 'The phones are short too: work only overdue emails, oldest first, and switch back after the phone peak')) : a);
+  return `<div class="g2"><div><table><tbody>${e.items.map(i => `<tr><td>${esc(L(i.ja, i.en))}</td><td class="num">${esc(i.v)}</td><td>${chip(i.lv)}</td></tr>`).join('')}</tbody></table>
+    ${isFinite(e.need) ? `<p class="note" style="margin-top:8px">${L('営業終了までに未返信をなくすには、メール担当が約', 'To clear the backlog by close you need about ')}<b>${fx(e.need)}${L('人', '')}</b>${L('必要です（今の受信ペースが続く前提）。', ' email agents (if incoming stays at this pace).')}</p>` : ''}</div>
+    <div><h4>${L('メールで今やること', 'Email: do now')}</h4>${acts.length ? `<ol style="padding-left:1.3em;margin:0">${acts.map(x => `<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ol>` : `<p class="note">${L('期限内に返せるペースです。', 'On pace to reply within the deadline.')}</p>`}</div></div>`;
+}
+const rtaEmCard = () => { const f = (k, ja, en, u) => fld('rta.cur.' + k, L(ja, en), {t: 'num', unit: u});
+  return `<div class="card"><h3>${L('メールの状況（今の時点）', 'Email right now')}</h3><p class="note">${L('メールは期限内（初期値24時間）に返せばよいので、待ち呼ではなく「未返信の件数」と「返せるペース」で見ます。営業終了の時刻は案件ハブの営業時間を使います。', 'Email only has to be answered within the deadline (24 h by default), so it is tracked by backlog and reply pace, not queue. Closing time comes from the case hours.')}</p>
+    <div class="fg">${f('mq', '未返信のメール', 'Unanswered emails', L('件', ''))}${f('mOver', 'うち期限切れ', 'Of which overdue', L('件', ''))}${f('mIn', 'この1時間の受信', 'Received in the last hour', L('件', ''))}${f('mAg', 'メール担当の在席', 'Email agents logged in', L('人', ''))}${f('mAht', '1件の処理時間', 'Time per email', L('分', 'min'))}</div>
+    <div id="rtEm" style="margin-top:12px">${rtaEmRes()}</div></div>`; };
 /* ---------- outbound intraday: pace to today's appointment target ---------- */
 const OB_ACTS = ['つながりの悪いリストから、資料請求・Web問い合わせや宿泊者・会員のリストに切り替える', 'つながりにくい時間帯は、検討中・かけ直しの約束を先に消化する', 'アポ率の低い担当者の通話を聞き、断り文句への切り返しをその場でコーチする',
   'ダイヤラーの発信比率を見直す（つながったのに担当者が出られない無言電話を増やさない）', '休憩・研修をずらして、つながりやすい時間帯に人を集める', '架電停止の依頼は、その場で架電禁止リストに入れる（再勧誘の禁止）'];
@@ -96,6 +124,7 @@ reg({
     <div class="card"><div class="fg">${f('slot', '時間帯', 'Interval')}${f('fc', '予測呼量', 'Forecast calls', L('件', ''))}${f('act', '実績呼量', 'Actual calls', L('件', ''))}${f('plan', '計画の在席', 'Planned agents', L('人', ''))}${f('login', '今の在席', 'Logged in', L('人', ''))}${f('avail', '待機中', 'Available', L('人', ''))}${f('q', '待ち呼', 'In queue', L('件', ''))}${f('wait', '最長待ち', 'Longest wait', L('秒', 's'))}${f('slI', '30分のSL', 'Interval SL', '%')}${f('acw', '後処理が基準の1.5倍超', 'ACW over 1.5×', L('人', ''))}</div>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="rtLog">${L('この30分を記録', 'Log this interval')}</button><button class="btn ai" id="rtAI">✦ ${L('状況をAIで説明', 'Explain with AI')}</button></div><div id="rtAIBox" class="aiBox" hidden></div></div>
     <div class="card" id="rtRes">${rtaRes()}</div>
+    ${indT().email ? rtaEmCard() : ''}
     <div class="card"><div class="hdr"><h3 style="margin:0">${L('記録', 'Log')}</h3><span class="sp"></span><button class="btn sm" id="rtCsv">${L('CSVで保存', 'Save CSV')}</button><button class="btn sm ghost" id="rtClr">${L('記録を消す', 'Clear log')}</button></div>
       <div class="scroll"><table><thead><tr><th>${L('時間帯', 'Interval')}</th><th class="r">${L('予測', 'Fcst')}</th><th class="r">${L('実績', 'Actual')}</th><th class="r">${L('差', 'Err')}</th><th class="r">${L('在席', 'Agents')}</th><th class="r">${L('待ち呼', 'Queue')}</th><th class="r">SL</th><th>${L('判定', 'Status')}</th></tr></thead>
       <tbody>${C.rta.log.map(l => `<tr><td>${esc(l.t)}</td><td class="r num">${fx(l.fc)}</td><td class="r num">${fx(l.act)}</td><td class="r num">${l.fc ? pc((l.act / l.fc - 1) * 100, 0) : '–'}</td><td class="r num">${fx(l.login)}</td><td class="r num">${fx(l.q)}</td><td class="r num">${pc(l.slI, 0)}</td><td>${chip(l.lv || 'na')}</td></tr>`).join('') || `<tr><td colspan="8" class="note">${L('まだ記録がありません', 'No entries yet')}</td></tr>`}</tbody></table></div></div>`;
@@ -109,11 +138,11 @@ reg({
       $('rtAI').onclick = () => aiInline('rtAIBox', 'アウトバウンドの当日運用について、今の時刻までの架電数・接続・本人接続・アポと今日の目標から、何が起きているか（原因の仮説）、今から15分以内にSVがやること、残りの時間の進め方（リストの切り替え・時間帯・コーチング）、明日のリストと配置で直すことを、短く書いてください。再勧誘の禁止など特定商取引法に反する打ち手は出さないこと。', {tier: 'default'});
       return;
     }
-    $('rtLog').onclick = () => { const r = C.rta.cur, e = rtaEval(); C.rta.log.push({t: r.slot, fc: num(r.fc), act: num(r.act), login: num(r.login), q: num(r.q), slI: num(r.slI), lv: e.lv}); const m = String(r.slot || '').match(/^(\d{1,2}):(\d{2})$/); if (m) { const t = (+m[1]) * 60 + (+m[2]) + 30; r.slot = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); } touch(); render(); toast(L('記録しました', 'Logged')); };
+    $('rtLog').onclick = () => { const r = C.rta.cur, e = rtaEval(); C.rta.log.push(Object.assign({t: r.slot, fc: num(r.fc), act: num(r.act), login: num(r.login), q: num(r.q), slI: num(r.slI), lv: e.lv}, indT().email ? {mq: num(r.mq), mOver: num(r.mOver)} : {})); const m = String(r.slot || '').match(/^(\d{1,2}):(\d{2})$/); if (m) { const t = (+m[1]) * 60 + (+m[2]) + 30; r.slot = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); } touch(); render(); toast(L('記録しました', 'Logged')); };
     $('rtClr').onclick = () => dlg(L('記録を消しますか', 'Clear the log?'), '', [{t: L('キャンセル', 'Cancel'), cls: 'ghost'}, {t: L('消す', 'Clear'), cls: 'bad', fn: () => { C.rta.log = []; touch(); render(); }}]);
     $('rtCsv').onclick = () => saveFile(`${safeName(C.name)}_rta_${stamp()}.csv`, '\ufeffinterval,forecast,actual,agents,queue,sl,status\n' + C.rta.log.map(l => [l.t, l.fc, l.act, l.login, l.q, l.slI, l.lv].join(',')).join('\n'), 'text/csv');
     $('rtAI').onclick = () => aiInline('rtAIBox', '当日運用の今の30分について、何が起きているか（原因の仮説）と、今から15分以内にSVがやること、次の30分に備えること、翌日の予測と配置で直すことを、短く書いてください。', {tier: 'default'});
   },
-  upd() { $('rtRes').innerHTML = isOb() ? rtaObRes() : rtaRes(); },
+  upd() { $('rtRes').innerHTML = isOb() ? rtaObRes() : rtaRes(); if ($('rtEm')) $('rtEm').innerHTML = rtaEmRes(); },
   ai: () => [{ja: '今の状況での打ち手', en: 'What to do now', p: '当日運用の今の30分の判定から、SVが今やることを順番に、理由とあわせて短く書いてください。'}]
 });

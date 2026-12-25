@@ -53,9 +53,9 @@ function pmReschedule() {
 function pmSeedRmap() {
   const P = pmState(); if (P.tasks.some(t => t.src === 'rmap')) { toast(L('30・60・90日のタスクはすでに入っています', 'Roadmap tasks already added')); return; }
   const base = toBiz(C.start || today()), ph = {30: [0, L('〜30日：立て直し', 'Days 1–30: stabilize')], 60: [30, L('31〜60日：根本原因への打ち手', 'Days 31–60: root causes')], 90: [60, L('61〜90日：仕組み化', 'Days 61–90: systemize')]};
-  ST.pb.rmap.forEach(r => { const [o, name] = ph[r.ph] || ph[90]; P.tasks.push(pmNew({title: L(r.ja, r.en), phase: name, start: toBiz(dAdd(base, o)), due: dAdd(base, o + 29), imp: r.ph === 90 ? 2 : 3, urg: r.ph === 30 ? 3 : r.ph === 60 ? 2 : 1, src: 'rmap'})); });
+  const RM = rmapOf(); RM.forEach(r => { const [o, name] = ph[r.ph] || ph[90]; P.tasks.push(pmNew({title: L(r.ja, r.en), phase: name, start: toBiz(dAdd(base, o)), due: dAdd(base, o + 29), imp: r.ph === 90 ? 2 : 3, urg: r.ph === 30 ? 3 : r.ph === 60 ? 2 : 1, src: 'rmap'})); });
   [[29, L('30日レビュー', 'Day-30 review'), 30], [59, L('60日レビュー', 'Day-60 review'), 60], [89, L('90日の効果測定・経営報告', 'Day-90 impact review with leadership'), 90]].forEach(([o, n, p]) => P.tasks.push(pmNew({title: n, phase: ph[p][1], start: dAdd(base, o), due: dAdd(base, o), ms: true, imp: 3, urg: 2, src: 'rmap'})));
-  touch(); toast(L(`${ST.pb.rmap.length + 3}件のタスクを追加しました`, `Added ${ST.pb.rmap.length + 3} tasks`));
+  touch(); toast(L(`${RM.length + 3}件のタスクを追加しました`, `Added ${RM.length + 3} tasks`));
 }
 function pmDemo(c) {
   const P = pmState(c), names = PM_ROLES_TPL; P.roles = names.map(n => ({id: 'r' + uid(), name: n})); const R = P.roles.map(r => r.id);

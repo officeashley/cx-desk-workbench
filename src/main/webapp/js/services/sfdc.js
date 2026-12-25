@@ -147,7 +147,9 @@ function sfRecords(rows, hi, map, type, order, salt) {
       rec.fcr = sfBool(get(r, 'fcr'));
     } else if (type === 'case') {
       const e = sfDate(get(r, 'end'), order); rec.res = isFinite(e) ? (e - t) / 3600000 : NaN;
-      rec.fcr = sfBool(get(r, 'fcr')); rec.reo = sfBool(get(r, 'reopen')); rec.cs = sfNum(get(r, 'csat'));
+      /* email and web-form cases: replied within 24 hours (closed time as the reply), and still open */
+      if (/メール|e-?mail|web|フォーム|form|ポータル|portal/i.test(rec.q)) { const st = String(get(r, 'status') ?? ''); rec.em = 1; rec.e = e; rec.open = !isFinite(e) || (st && !/完了|クローズ|closed|resolved|解決/i.test(st)) ? 1 : 0; /* first-contact resolution is counted on phone and chat cases only */ }
+      rec.fcr = rec.em ? NaN : sfBool(get(r, 'fcr')); rec.reo = sfBool(get(r, 'reopen')); rec.cs = sfNum(get(r, 'csat'));
     } else rec.cs = sfNum(get(r, 'csat'));
     out.push(rec);
   }
@@ -157,9 +159,11 @@ function sfRecords(rows, hi, map, type, order, salt) {
 const sfDay = t => { const d = new Date(t); return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); };
 const sfWeek = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return sfDay(d.getTime()); };
 const sfSlot = t => { const d = new Date(t); return sfDay(t) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + (d.getMinutes() < 30 ? '00' : '30'); };
-function sfAcc() { return {n: 0, tr: 0, ans: 0, ab: 0, hit: 0, wN: 0, wS: 0, aN: 0, aS: 0, hN: 0, hS: 0, fN: 0, fS: 0, cN: 0, cT: 0, cS: 0, rN: 0, rS: 0, oN: 0, oS: 0, xN: 0, xC: 0, xR: 0, xA: 0, xD: 0, xO: 0, hs: null}; }
-function sfAdd(a, r, slSec, top) {
+function sfAcc() { return {eN: 0, eOk: 0, n: 0, tr: 0, ans: 0, ab: 0, hit: 0, wN: 0, wS: 0, aN: 0, aS: 0, hN: 0, hS: 0, fN: 0, fS: 0, cN: 0, cT: 0, cS: 0, rN: 0, rS: 0, oN: 0, oS: 0, xN: 0, xC: 0, xR: 0, xA: 0, xD: 0, xO: 0, hs: null}; }
+const SF_EMH = 24; /* email reply deadline (hours) */
+function sfAdd(a, r, slSec, top, tEnd) {
   if (r.tr) { a.tr++; return; }
+  if (r.em) { const ok = isFinite(r.res) && !r.open ? (r.res <= SF_EMH ? 1 : 0) : isFinite(tEnd) && tEnd - r.t > SF_EMH * 36e5 ? 0 : NaN; if (isFinite(ok)) { a.eN++; a.eOk += ok; } }
   if (r.ob) { /* outbound dial; agent-hours = distinct clock hours in which the agent dialed */
     a.n++; a.xN++; a.xC += r.conn; a.xR += r.rpc; a.xA += r.appt; a.xD += r.dnc;
     if (r.o) { a.xO++; (a.hs || (a.hs = new Set())).add(r.o + '|' + sfDay(r.t) + ' ' + new Date(r.t).getHours()); }
@@ -175,29 +179,34 @@ function sfFin(a, hasWait, hasTr) {
   const p = (x, y) => y ? x / y * 100 : NaN, m = (x, y) => y ? x / y : NaN, base = a.ans + a.ab;
   return {n: a.n, sl: hasWait ? p(a.hit, base) : NaN, aban: base ? p(a.ab, base) : NaN, asa: m(a.wS, a.wN), aht: m(a.aS, a.aN) / 60, ahtS: m(a.aS, a.aN), hold: m(a.hS, a.hN),
     fcr: p(a.fS, a.fN), csat: p(a.cT, a.cN), csatAvg: m(a.cS, a.cN), tr: hasTr && a.n ? p(a.tr, a.n) : NaN, res: m(a.rS, a.rN), reopen: p(a.oS, a.oN),
-    conn: p(a.xC, a.xN), rpc: p(a.xR, a.xN), conv: p(a.xA, a.xR), cmpl: p(a.xD, a.xR), dph: a.hs?.size ? a.xO / a.hs.size : NaN, appt: a.xN ? a.xA : NaN};
+    conn: p(a.xC, a.xN), rpc: p(a.xR, a.xN), conv: p(a.xA, a.xR), cmpl: p(a.xD, a.xR), dph: a.hs?.size ? a.xO / a.hs.size : NaN, appt: a.xN ? a.xA : NaN, erl: p(a.eOk, a.eN)};
 }
+/* overdue email backlog at a moment: opened more than 24 hours before it and not yet closed by then */
+const sfBacklog = (recs, at) => recs.reduce((n, r) => n + (r.em && r.t <= at - SF_EMH * 36e5 && (!isFinite(r.e) || r.e > at) && (r.open || isFinite(r.e)) ? 1 : 0), 0);
 function sfAggregate(recs, type, slSec) {
-  const csMax = Math.max(0, ...recs.map(r => r.cs).filter(isFinite)), top = csMax <= 5 ? 4 : csMax <= 10 ? 9 : 80;
+  let csMax = 0; recs.forEach(r => { if (isFinite(r.cs) && r.cs > csMax) csMax = r.cs; }); /* loops, not Math.max(...): large exports overflow the call stack */
+  const top = csMax <= 5 ? 4 : csMax <= 10 ? 9 : 80;
   const hasWait = recs.some(r => isFinite(r.w)), hasTr = recs.some(r => r.tr === 1), all = sfAcc(), days = {}, weeks = {}, iv = {}, ag = {};
+  let tEnd = -Infinity; recs.forEach(r => { if (r.t > tEnd) tEnd = r.t; });
   recs.forEach(r => {
-    sfAdd(all, r, slSec, top);
+    sfAdd(all, r, slSec, top, tEnd);
     const dk = sfDay(r.t), wk = sfWeek(r.t), sk = sfSlot(r.t) + '\u0000' + r.q;
-    sfAdd(days[dk] || (days[dk] = sfAcc()), r, slSec, top); sfAdd(weeks[wk] || (weeks[wk] = sfAcc()), r, slSec, top);
+    sfAdd(days[dk] || (days[dk] = sfAcc()), r, slSec, top, tEnd); sfAdd(weeks[wk] || (weeks[wk] = sfAcc()), r, slSec, top, tEnd);
     if (!r.tr) { const v = iv[sk] || (iv[sk] = {n: 0, aS: 0, aN: 0}); v.n++; if (isFinite(r.aht)) { v.aS += r.aht; v.aN++; } }
-    if (r.o) sfAdd(ag[r.o] || (ag[r.o] = sfAcc()), r, slSec, top);
+    if (r.o) sfAdd(ag[r.o] || (ag[r.o] = sfAcc()), r, slSec, top, tEnd);
   });
-  const ts = recs.map(r => r.t), t0 = Math.min(...ts), t1 = Math.max(...ts), span = Math.max(1, Math.round((new Date(sfDay(t1)) - new Date(sfDay(t0))) / 864e5) + 1);
-  const sum = Object.assign(sfFin(all, hasWait, hasTr), {type, from: sfDay(t0), to: sfDay(t1), span, month: all.n / span * 30.4, csScale: csMax <= 5 ? 5 : csMax <= 10 ? 10 : 100, slSec, hasWait});
+  let t0 = Infinity; recs.forEach(r => { if (r.t < t0) t0 = r.t; }); const t1 = tEnd, span = Math.max(1, Math.round((new Date(sfDay(t1)) - new Date(sfDay(t0))) / 864e5) + 1);
+  const hasEm = recs.some(r => r.em);
+  const sum = Object.assign(sfFin(all, hasWait, hasTr), hasEm ? {bl: sfBacklog(recs, tEnd)} : {}, {type, from: sfDay(t0), to: sfDay(t1), span, month: all.n / span * 30.4, csScale: csMax <= 5 ? 5 : csMax <= 10 ? 10 : 100, slSec, hasWait});
   const daily = Object.keys(days).sort().map(d => ({d, ...sfPick(sfFin(days[d], hasWait, hasTr))}));
-  const weekly = Object.keys(weeks).sort().map(w => ({w: w.slice(5), from: w, ...sfPick(sfFin(weeks[w], hasWait, hasTr))}));
+  const weekly = Object.keys(weeks).sort().map(w => { const o = {w: w.slice(5), from: w, ...sfPick(sfFin(weeks[w], hasWait, hasTr))}; if (hasEm) o.bl = sfBacklog(recs, Math.min(tEnd, new Date(w).getTime() + 7 * 864e5 - 1)); return o; });
   let agents = Object.entries(ag).map(([id, a]) => ({id, ...sfPick(sfFin(a, hasWait, hasTr))})).filter(a => a.n >= 5).sort((a, b) => b.n - a.n).slice(0, 200);
   const has = v => v != null && Number.isFinite(v), key = agents.some(a => has(a.conv)) ? 'conv' : agents.some(a => has(a.fcr)) ? 'fcr' : agents.some(a => has(a.csat)) ? 'csat' : 'aht';
   if (agents.length >= 4) { const vals = agents.map(a => a[key]).filter(has).sort((x, y) => x - y), q = key === 'aht' ? vals[Math.floor(vals.length * .25)] : vals[Math.ceil(vals.length * .75) - 1]; agents.forEach(a => { a.top = has(a[key]) && (key === 'aht' ? a[key] <= q : a[key] >= q); }); }
   const ivRows = Object.entries(iv).map(([k, v]) => { const [dt, q] = k.split('\u0000'); return [dt, q, v.n, v.aN ? Math.round(v.aS / v.aN) : '']; }).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
   return {sum, daily, weekly, agents, topKey: key, iv: ivRows};
 }
-function sfPick(f) { const o = {}; ['n', 'sl', 'aban', 'aht', 'ahtS', 'asa', 'hold', 'fcr', 'csat', 'tr', 'res', 'reopen', 'conn', 'rpc', 'conv', 'cmpl', 'dph', 'appt'].forEach(k => { const v = f[k]; o[k] = isFinite(v) ? Math.round(v * 100) / 100 : null; }); return o; }
+function sfPick(f) { const o = {}; ['n', 'sl', 'aban', 'aht', 'ahtS', 'asa', 'hold', 'fcr', 'csat', 'tr', 'res', 'reopen', 'conn', 'rpc', 'conv', 'cmpl', 'dph', 'appt', 'erl', 'bl'].forEach(k => { const v = f[k]; o[k] = isFinite(v) ? Math.round(v * 100) / 100 : null; }); return o; }
 /* ---------- load a file ---------- */
 async function sfLoadBuffer(buf, name, forceType) {
   const st = sfState(), {text, enc} = sfDecode(buf), rows = sfParse(text);
@@ -292,7 +301,7 @@ function sfSample(type) {
 }
 /* ---------- view ---------- */
 const SF_KPIS = ['sl', 'aban', 'aht', 'fcr', 'tr', 'csat', 'hold'], SF_KPIS_OB = ['dph', 'conn', 'rpc', 'conv', 'aht', 'cmpl'];
-const sfKpis = () => isOb() ? SF_KPIS_OB : SF_KPIS;
+const sfKpis = () => isOb() ? SF_KPIS_OB : indT().email ? SF_KPIS.concat(['erl', 'bl']) : SF_KPIS;
 function sfGuide() {
   const li = a => '<ul style="margin:.3em 0 .6em;padding-left:1.2em">' + a.map(x => `<li>${x}</li>`).join('') + '</ul>';
   return `<details class="card"><summary style="cursor:pointer;font-weight:700">${L('Salesforce側の準備（お客さまに渡す手順）', 'Preparing the export in Salesforce (steps for the client)')}</summary>

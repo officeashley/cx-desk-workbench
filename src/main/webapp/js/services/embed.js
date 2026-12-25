@@ -28,7 +28,8 @@ function embedVoc() {
 function embedOb() {
   const k = x => { const v = num(C.kpi.cur[x]); return isFinite(v) ? v : num(C.kpi.tgt[x]); }, r = typeof obCalc === 'function' ? obCalc() : null;
   return {dialsMonth: nz(C.vol.month), dph: k('dph'), rpc: isFinite(k('rpc')) ? k('rpc') : r?.rpcR, conv: isFinite(k('conv')) ? k('conv') : r?.convR, show: isFinite(k('show')) ? k('show') : r?.showR, aht: k('aht'), hours: C.hours,
-    apptMonth: r ? Math.round(r.appt) : null, lists: (C.ob?.lists || []).map(l => ({n: String(l.n || '').slice(0, 40), sh: num(l.sh), rpc: num(l.rpc), conv: num(l.conv), show: num(l.show)})),
+    apptMonth: r ? Math.round(r.appt) : null, close: num(C.ob?.close) || k('close'), deal: num(C.ob?.deal), stay: num(C.ob?.stay), other: num(C.ob?.other), agents: num(C.vol.agents), fte: num(C.vol.fte), cmpl: k('cmpl'),
+    tgt: {rpc: num(C.kpi.tgt.rpc), conv: num(C.kpi.tgt.conv), show: num(C.kpi.tgt.show), close: num(C.kpi.tgt.close)}, lists: (C.ob?.lists || []).map(l => ({n: String(l.n || '').slice(0, 40), sh: num(l.sh), rpc: num(l.rpc), conv: num(l.conv), show: num(l.show)})),
     perDial: (C.reasons.rows || []).map(x => ({n: String(x.n || '').slice(0, 40), sh: num(x.sh), aht: num(x.aht)}))};
 }
 function embedPayload() {

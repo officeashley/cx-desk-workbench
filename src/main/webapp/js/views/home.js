@@ -40,7 +40,7 @@ reg({
     const d0 = daysSince(C.start), ph = d0 <= 30 ? 30 : d0 <= 60 ? 60 : 90, st = stageList(), cur = st.findIndex(x => !x[1]);
     const hk = (indT().head || HEAD_K).map(k => { const v = num(C.kpi.cur[k]), b = num(C.kpi.base[k]); return `<div class="kpi"><div class="l">${esc(kname(k))}</div><div class="v num" id="hv_${k}">${kval(k, v)}</div><div class="s" id="hs_${k}">${chip(judge(k, v))} ${isFinite(b) ? L('基準 ', 'base ') + kval(k, b) : ''}</div></div>`; }).join('');
     const tools = Object.entries(TOOLS).map(([k, t]) => { const s = C.sum?.[k]; return `<button class="card" data-go="${t.view}" style="text-align:left;cursor:pointer;margin:0"><b>${esc(L(t.ja, t.en))}</b><div class="note">${s ? L('結果を受信済み', 'Results received') + ' ✓' : L('まだ使っていません', 'Not used yet')}</div></button>`; }).join('');
-    const rm = ST.pb.rmap.map((r, i) => ({...r, i}));
+    const rm = rmapOf();
     return `<div class="hdr"><h2>${esc(C.name || L('（無題の案件）', '(Untitled case)'))}</h2>${C.demo ? `<span class="tag">${L('架空のデモ案件', 'Fictional demo case')}</span>` : ''}<span class="sp"></span>
       <span class="note">${esc(L((TPL[C.industry] || TPL.gen).ja, (TPL[C.industry] || TPL.gen).en))} · ${L('開始から', 'Day ')}${d0}${L('日目', '')}</span><button class="btn sm bad" id="bDel">${L('案件を削除', 'Delete case')}</button></div>
     <div class="steps" style="margin:6px 0 16px">${st.map(([n, ok], i) => `<span class="${ok ? 'done' : i === cur ? 'on' : ''}">${ok ? '✓ ' : ''}${esc(n)}</span>`).join('')}</div>
